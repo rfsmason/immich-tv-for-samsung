@@ -158,6 +158,8 @@ The app only reads from Immich. An API key needs these permissions, taken from t
 | `face.read` | The viewer's Faces button (optional) | `GET /faces?id={assetId}` |
 | `user.read` | `Test connection` | `GET /users/me` |
 
+To pair a TV from a phone instead of typing a key, run the optional pairing service beside Immich ([pair-service/README.md](pair-service/README.md)); it creates a key with exactly these permissions for each TV.
+
 `GET /server/version` needs no permission. A key without one of these permissions still works: the screen that needs it explains which feature the key cannot show, and without `face.read` the viewer turns Faces off for the session.
 
 ## Contributing, Security and Licence

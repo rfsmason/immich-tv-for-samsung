@@ -19,11 +19,12 @@
     "stage:tizen": "npm run build && node scripts/package-tizen.mjs --stage-only",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "pair-service": "node --disable-warning=ExperimentalWarning pair-service/src/server.ts",
     "tizen:deploy": "node scripts/deploy-tizen.mjs",
     "tizen:devices": "sdb devices",
     "tizen:package": "npm run build && node scripts/package-tizen.mjs",
     "tizen:package:unsigned": "npm run build && node scripts/package-tizen.mjs --unsigned",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.capture.json",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.capture.json && tsc --noEmit -p pair-service/tsconfig.json",
     "capture": "node scripts/capture.mjs",
     "website:videos": "node scripts/website-videos.mjs",
     "website:videos:check": "node scripts/website-videos.mjs --check"
@@ -33,6 +34,7 @@
     "npm": ">=10"
   },
   "devDependencies": {
+    "@types/node": "^22.20.7",
     "@vitest/coverage-v8": "5.0.3",
     "esbuild": "^0.28.2",
     "eslint": "^10.12.0",

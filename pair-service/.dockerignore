@@ -1,0 +1,4 @@
+**/*.test.ts
+Dockerfile
+README.md
+tsconfig.json

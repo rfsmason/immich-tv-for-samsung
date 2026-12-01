@@ -19,6 +19,7 @@ export default defineConfig({
     environment: "node",
     include: [
       "src/**/*.test.ts",
+      "pair-service/src/**/*.test.ts",
       "scripts/*.test.mjs",
       "scripts/capture/**/*.test.{ts,mjs}",
       "scripts/website-videos/*.test.mjs"

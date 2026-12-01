@@ -1,0 +1,71 @@
+:root {
+  color-scheme: dark;
+  --accent: #adcbfa;
+  --error: #fa2921;
+}
+
+body {
+  margin: 0;
+  background: #151824;
+  color: #e7ecf7;
+  font:
+    17px/1.5 system-ui,
+    sans-serif;
+}
+
+main {
+  max-width: 28rem;
+  margin: 0 auto;
+  padding: 2rem 1.25rem;
+}
+
+h1 {
+  color: var(--accent);
+  font-size: 1.5rem;
+}
+
+form {
+  display: grid;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+
+input,
+button {
+  font: inherit;
+  padding: 0.75rem;
+  border-radius: 0.5rem;
+}
+
+input {
+  border: 1px solid #4a5170;
+  background: #202434;
+  color: inherit;
+}
+
+button {
+  margin-top: 0.5rem;
+  border: 0;
+  background: #4251b0;
+  color: #fff;
+  font-weight: 700;
+}
+
+button:disabled {
+  opacity: 0.6;
+}
+
+.check strong,
+#device-name {
+  color: var(--accent);
+}
+
+.note,
+summary {
+  color: #b8c2d9;
+  font-size: 0.9rem;
+}
+
+#status[data-state="error"] {
+  color: var(--error);
+}

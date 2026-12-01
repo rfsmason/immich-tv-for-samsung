@@ -391,6 +391,21 @@
 
               </button>
               <button
+                id="settings-section-accounts"
+                class="focusable settings-section-button"
+                type="button"
+                data-settings-section="accounts"
+                aria-controls="settings-panel-accounts"
+                aria-selected="false"
+              >
+                <span class="button-row">
+                  <svg class="settings-section-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M16 11a3 3 0 1 0-3-3 3 3 0 0 0 3 3zm-8 0a3 3 0 1 0-3-3 3 3 0 0 0 3 3zm0 2c-2.3 0-7 1.2-7 3.5V19h14v-2.5C15 14.2 10.3 13 8 13zm8 0c-.3 0-.6 0-1 .1 1.2.8 2 1.9 2 3.4V19h6v-2.5c0-2.3-4.7-3.5-7-3.5z"></path>
+                  </svg>
+                  <span class="button-row-label">Accounts</span>
+                </span>
+              </button>
+              <button
                 id="settings-section-display"
                 class="focusable settings-section-button"
                 type="button"
@@ -490,6 +505,24 @@
                   >
                 </label>
 
+                <button id="pair-with-phone" class="focusable panel-action" type="button" data-action="pair-with-phone">Pair with phone</button>
+
+                <div id="phone-pairing" class="phone-pairing" hidden>
+                  <div class="phone-pairing-copy">
+                    <h2 class="phone-pairing-title">Pair with your phone</h2>
+                    <p class="phone-pairing-step">Scan the code with your phone's camera, or open <strong id="phone-pairing-address"></strong> on your phone and enter</p>
+                    <p id="phone-pairing-code" class="phone-pairing-code"></p>
+                    <p id="phone-pairing-status" class="status" aria-live="polite"></p>
+                    <div class="phone-pairing-actions">
+                      <button id="phone-pairing-restart" class="focusable" type="button" data-action="restart-pairing" hidden>New code</button>
+                      <button id="phone-pairing-cancel" class="focusable" type="button" data-action="cancel-pairing">Cancel</button>
+                    </div>
+                  </div>
+                  <div id="phone-pairing-qr" class="pairing-qr-tile" hidden>
+                    <svg class="pairing-qr" viewBox="0 0 33 33" role="img" aria-label="QR code for pairing"><path></path></svg>
+                  </div>
+                </div>
+
                 <label class="field">
                   <span class="field-label">API key</span>
                   <span class="secret-field">
@@ -518,6 +551,18 @@
                   <p class="result-label">Connection status</p>
                   <p id="connection-status" class="status">Enter an Immich server URL and API key.</p>
                 </div>
+              </section>
+
+              <section
+                id="settings-panel-accounts"
+                class="settings-section-panel"
+                aria-labelledby="settings-section-accounts"
+                hidden
+              >
+                <p class="field-hint accounts-intro">Each account is someone's Immich library. Switching changes whose photos the TV shows; display and Home settings stay the same.</p>
+                <div id="accounts-list" class="accounts-list" role="list"></div>
+                <button id="accounts-add" class="focusable panel-action" type="button" data-action="add-account">Add account</button>
+                <p id="accounts-status" class="status" aria-live="polite"></p>
               </section>
 
               <section

@@ -24,6 +24,8 @@ import type { SupportPage } from "../screens/settings/support-qr";
 import { showSplashSupport } from "../screens/splash-support";
 import { applyContrastTheme } from "../screens/theme";
 import type { AppSettingsStore } from "../storage/app-settings-store";
+import type { Account } from "../domain/accounts";
+import type { AccountStore } from "../storage/account-store";
 import { readEffectiveAmbientSettings, readEnabledHomeRails } from "../domain/app-settings";
 import type { AlbumService } from "./album-service";
 import { createAmbientController } from "./ambient-controller";
@@ -62,6 +64,9 @@ type AppRoute =
   | { kind: "search-results"; parent: "search" };
 
 export type ApplicationDependencies = {
+  // The saved Immich accounts (#17); without them there is one connection and
+  // no Accounts section.
+  accounts?: AccountStore;
   albumService: AlbumService;
   connectionService: ConnectionService;
   documentRef?: Document;
@@ -222,7 +227,44 @@ export function composeApplication(dependencies: ApplicationDependencies): Appli
     service: albumService
   });
   const connectionScreen = mountConnectionScreen({
+    accounts: dependencies.accounts,
     documentRef,
+    onAddAccount() {
+      changeAccount(() => dependencies.accounts?.add() ?? null);
+      connectionScreen.startNewAccount();
+    },
+    onRemoveAccount(id) {
+      const accounts = dependencies.accounts;
+
+      if (!accounts) {
+        return;
+      }
+
+      if (accounts.list().activeId !== id) {
+        accounts.remove(id);
+        connectionScreen.refreshAccounts("Account removed.");
+        return;
+      }
+
+      // Removing the account in use hands over to the next one, or to a new
+      // account when it was the last.
+      const next = changeAccount(() => {
+        const list = accounts.remove(id);
+        return list.accounts.find((account) => account.id === list.activeId) ?? null;
+      });
+
+      if (next) {
+        connectionScreen.refreshAccounts(
+          `Account removed. Now showing ${next.name || "the next account"}.`
+        );
+      } else {
+        connectionScreen.startNewAccount();
+      }
+    },
+    onSwitchAccount(id) {
+      changeAccount(() => dependencies.accounts?.activate(id) ?? null);
+      showHome({ bypassGuard: true });
+    },
     onBack(options) {
       shell.routeBackFromSettings(options);
     },
@@ -244,13 +286,7 @@ export function composeApplication(dependencies: ApplicationDependencies): Appli
       ambient.startNow(settings);
     },
     onSaved() {
-      collectionScreen.forgetSessionSortOrders();
-      memoriesScreen.reset();
-      peopleScreen.reset();
-      searchScreen.reset();
-      peoplePicker.reset();
-      placePicker.reset();
-      albumPicker.reset();
+      forgetConnectionState();
       showHome({ bypassGuard: true });
       homeScreen.refresh();
     },
@@ -594,6 +630,44 @@ export function composeApplication(dependencies: ApplicationDependencies): Appli
     shell.setSplashStatus("Loading your library...");
     shell.activateDestination("home", { reveal: false });
     void homeScreen.whenLoaded().then(reveal);
+  }
+
+  // Everything loaded for the previous connection, forgotten when it changes.
+  function forgetConnectionState(): void {
+    collectionScreen.forgetSessionSortOrders();
+    memoriesScreen.reset();
+    peopleScreen.reset();
+    searchScreen.reset();
+    peoplePicker.reset();
+    placePicker.reset();
+    albumPicker.reset();
+  }
+
+  // Changes the account in use (#17): keeps the old account's ambient album
+  // with it, brings the new one's back, and forgets what the old one loaded.
+  // Returns the account now in use.
+  function changeAccount(change: () => Account | null): Account | null {
+    const accounts = dependencies.accounts;
+
+    if (!accounts) {
+      return null;
+    }
+
+    const settings = settingsStore.load();
+
+    accounts.setAmbientAlbum(settings.ambient.album);
+
+    const account = change();
+
+    settingsStore.save({
+      ...settings,
+      ambient: { ...settings.ambient, album: account?.ambientAlbum ?? null }
+    });
+    forgetConnectionState();
+    albumsScreen.refresh();
+    homeScreen.refresh();
+
+    return account;
   }
 
   function showSettings(): void {

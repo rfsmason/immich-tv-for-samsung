@@ -1,7 +1,8 @@
 import type { AppSettings } from "../../domain/app-settings";
 import type { SettingsDropdown } from "./settings-dropdown";
 
-export type SettingsSectionId = "ambient" | "connection" | "display" | "home" | "support";
+export type SettingsSectionId =
+  "accounts" | "ambient" | "connection" | "display" | "home" | "support";
 
 // One section of Settings: its button on the Settings rail and the panel the
 // button opens. The Settings screen owns the rail, saving and the

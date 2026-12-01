@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { createLocalViewingHistoryStore, viewingHistoryLimit } from "./viewing-history-store";
+import {
+  createLocalViewingHistoryStore,
+  viewingHistoryLimit,
+  viewingHistoryScopeLimit
+} from "./viewing-history-store";
 
 function fixture(raw: string | null = null) {
   let value = raw;
@@ -113,10 +117,34 @@ describe("local viewing history", () => {
     expect(store.load("one")[0]?.assetId).toBe("99");
     expect(store.load("two")).toEqual([]);
     store.record("two", entry("new-account"));
-    expect(store.load("one")).toEqual([]);
+    expect(store.load("two").map((item) => item.assetId)).toEqual(["new-account"]);
+    // Each account keeps its own history (#17).
+    expect(store.load("one")).toHaveLength(viewingHistoryLimit);
   });
 
-  it.each(["null", "{}", "bad json", '{"version":2,"scope":"user","entries":[]}'])(
+  it("keeps the most recently used accounts' histories, up to a limit", () => {
+    const { store } = fixture();
+    for (let i = 0; i <= viewingHistoryScopeLimit; i += 1) store.record(`account-${i}`, entry("a"));
+
+    expect(store.load("account-0")).toEqual([]);
+    expect(store.load("account-1")).toHaveLength(1);
+    store.record("account-1", entry("b"));
+    store.record("account-new", entry("c"));
+    expect(store.load("account-1")).toHaveLength(2);
+    expect(store.load("account-2")).toEqual([]);
+  });
+
+  it("reads version 1 history as one account's and writes version 2", () => {
+    const { store, read } = fixture(
+      JSON.stringify({ version: 1, scope: "user", entries: [entry("old")] })
+    );
+
+    store.record("other", entry("new"));
+    expect(store.load("user").map((item) => item.assetId)).toEqual(["old"]);
+    expect(JSON.parse(read()!).version).toBe(2);
+  });
+
+  it.each(["null", "{}", "bad json", '{"version":3,"scopes":[]}'])(
     "ignores invalid or unsupported persisted history: %s",
     (raw) => {
       expect(fixture(raw).store.load("user")).toEqual([]);

@@ -9,28 +9,58 @@ export type ViewingHistoryStore = {
 
 const storageKey = "immich-tv.viewing-history";
 export const viewingHistoryLimit = 50;
+// Accounts (server and user) whose history is kept, most recently used first,
+// so switching accounts (#17) doesn't lose the other's Recently Viewed.
+export const viewingHistoryScopeLimit = 8;
+
+type StoredScope = { entries: unknown; scope: string };
 
 export function createLocalViewingHistoryStore(storage: KeyValueStorage): ViewingHistoryStore {
-  function load(scope: string): ViewingHistoryEntry[] {
+  // Version 1 kept one account's history; version 2 keeps several. A
+  // version 1 file is read as version 2 with that one account.
+  function readScopes(): StoredScope[] {
     const raw = storage.getItem(storageKey);
     if (!raw) return [];
     try {
-      const data = JSON.parse(raw) as { version?: unknown; scope?: unknown; entries?: unknown };
-      if (data.version !== 1 || data.scope !== scope || !Array.isArray(data.entries)) return [];
-      const seen = new Set<string>();
-      return data.entries
-        .filter((entry: unknown): entry is ViewingHistoryEntry => {
-          if (!isEntry(entry) || seen.has(entry.assetId)) return false;
-          seen.add(entry.assetId);
-          return true;
-        })
-        .slice(0, viewingHistoryLimit);
+      const data = JSON.parse(raw) as {
+        version?: unknown;
+        scope?: unknown;
+        entries?: unknown;
+        scopes?: unknown;
+      };
+      if (data.version === 1 && typeof data.scope === "string") {
+        return [{ entries: data.entries, scope: data.scope }];
+      }
+      if (data.version !== 2 || !Array.isArray(data.scopes)) return [];
+      return data.scopes.filter((item: unknown): item is StoredScope =>
+        Boolean(item && typeof (item as StoredScope).scope === "string")
+      );
     } catch {
       return [];
     }
   }
+  function load(scope: string): ViewingHistoryEntry[] {
+    const entries = readScopes().find((item) => item.scope === scope)?.entries;
+    if (!Array.isArray(entries)) return [];
+    const seen = new Set<string>();
+    return entries
+      .filter((entry: unknown): entry is ViewingHistoryEntry => {
+        if (!isEntry(entry) || seen.has(entry.assetId)) return false;
+        seen.add(entry.assetId);
+        return true;
+      })
+      .slice(0, viewingHistoryLimit);
+  }
   function save(scope: string, entries: ViewingHistoryEntry[]): void {
-    storage.setItem(storageKey, JSON.stringify({ version: 1, scope, entries }));
+    const scopes = [{ entries, scope }]
+      .concat(
+        readScopes().filter((item) => item.scope !== scope) as {
+          entries: ViewingHistoryEntry[];
+          scope: string;
+        }[]
+      )
+      .slice(0, viewingHistoryScopeLimit);
+    storage.setItem(storageKey, JSON.stringify({ version: 2, scopes }));
   }
   return {
     load,

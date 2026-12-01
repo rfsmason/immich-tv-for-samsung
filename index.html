@@ -490,6 +490,24 @@
                   >
                 </label>
 
+                <button id="pair-with-phone" class="focusable panel-action" type="button" data-action="pair-with-phone">Pair with phone</button>
+
+                <div id="phone-pairing" class="phone-pairing" hidden>
+                  <div class="phone-pairing-copy">
+                    <h2 class="phone-pairing-title">Pair with your phone</h2>
+                    <p class="phone-pairing-step">Scan the code with your phone's camera, or open <strong id="phone-pairing-address"></strong> on your phone and enter</p>
+                    <p id="phone-pairing-code" class="phone-pairing-code"></p>
+                    <p id="phone-pairing-status" class="status" aria-live="polite"></p>
+                    <div class="phone-pairing-actions">
+                      <button id="phone-pairing-restart" class="focusable" type="button" data-action="restart-pairing" hidden>New code</button>
+                      <button id="phone-pairing-cancel" class="focusable" type="button" data-action="cancel-pairing">Cancel</button>
+                    </div>
+                  </div>
+                  <div id="phone-pairing-qr" class="pairing-qr-tile" hidden>
+                    <svg class="pairing-qr" viewBox="0 0 33 33" role="img" aria-label="QR code for pairing"><path></path></svg>
+                  </div>
+                </div>
+
                 <label class="field">
                   <span class="field-label">API key</span>
                   <span class="secret-field">

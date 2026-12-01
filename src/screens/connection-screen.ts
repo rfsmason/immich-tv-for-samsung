@@ -5,6 +5,9 @@ import { getKeyCode, remoteKeys } from "../platform/tizen/keys";
 import type { ConnectionService } from "../app/connection-service";
 import type { AppSettingsStore } from "../storage/app-settings-store";
 import { createConnectionSection } from "./settings/connection-section";
+import { createPhonePairing, type PhonePairing } from "./settings/phone-pairing";
+import { createPairClient, hasScheme, type PairClient } from "../api/pairing/pair-client";
+import { normalizeServerUrl } from "../utils/url";
 import type { AmbientSettings } from "../domain/ambient";
 import { readEffectiveAmbientSettings, type AppSettings } from "../domain/app-settings";
 import { createAmbientSection } from "./settings/ambient-section";
@@ -48,6 +51,8 @@ type ConnectionScreenOptions = {
   onSaved?(settings: ConnectionSettings): void;
   // Start now, with the Ambient section's current choices.
   onStartAmbient?(settings: AmbientSettings): void;
+  // The pairing service client (ADR 0024); tests replace it.
+  pairClient?: PairClient;
   settingsStore: AppSettingsStore;
   service: ConnectionService;
   // The tip page for Settings › Support Us; without one (a store build)
@@ -103,6 +108,33 @@ export function mountConnectionScreen(
     (all, section) => all.concat(section.dropdowns || []),
     []
   );
+  const pairButton = requireElement<HTMLButtonElement>(documentRef, "pair-with-phone");
+  const pairing: PhonePairing = createPhonePairing({
+    client: options.pairClient ?? createPairClient(),
+    deviceName: "Samsung TV",
+    documentRef,
+    onPaired(account) {
+      // An address typed without https:// takes the one Immich is known by.
+      if (!hasScheme(connection.readConnection().serverUrl) && account.serverUrl) {
+        connection.setServerUrl(account.serverUrl);
+      }
+
+      connection.setApiKey(account.apiKey);
+      updateDirtyStatus();
+      elements.settingsSaveButton.focus();
+      void connection.testConnection();
+      setSettingsStatus(
+        account.userName
+          ? `Paired as ${account.userName}. Choose Save to use this connection.`
+          : "Paired. Choose Save to use this connection."
+      );
+    },
+    onUnavailable(message) {
+      pairButton.focus();
+      connection.showStatus(message, "error");
+    },
+    panel: connection.panel
+  });
   let activeSection: SettingsSection = connection;
   let savedSnapshot = "";
   let dirtyStatusTimerId: number | null = null;
@@ -155,6 +187,7 @@ export function mountConnectionScreen(
 
   return {
     destroy() {
+      pairing.close();
       documentRef.removeEventListener("keydown", handleDocumentKeydown);
       stopDirtyStatusTimer();
     },
@@ -171,6 +204,7 @@ export function mountConnectionScreen(
     },
     hide() {
       stopDirtyStatusTimer();
+      pairing.close();
       connection.disableTextEntry();
       elements.root.hidden = true;
     },
@@ -195,6 +229,7 @@ export function mountConnectionScreen(
       elements.root.hidden = false;
       elements.backButton.hidden = !showOptions.allowBack;
       activeSection = connection;
+      pairing.close();
       hydrateForm();
       savedSnapshot = readSettingsSnapshot();
       hideSettingsPanels();
@@ -281,6 +316,31 @@ export function mountConnectionScreen(
       return;
     }
 
+    if (action === "pair-with-phone") {
+      const serverUrl = normalizeServerUrl(connection.readConnection().serverUrl);
+
+      // Just the address will do, such as photos.example.com.
+      if (!serverUrl || /\s/.test(serverUrl)) {
+        connection.showStatus("Enter your Immich server address first, then pair.", "error");
+        return;
+      }
+
+      connection.disableTextEntry();
+      pairing.open(serverUrl);
+      return;
+    }
+
+    if (action === "cancel-pairing") {
+      pairing.close();
+      pairButton.focus();
+      return;
+    }
+
+    if (action === "restart-pairing") {
+      pairing.restart();
+      return;
+    }
+
     if (action === "test-connection") {
       void connection.testConnection();
       return;
@@ -336,6 +396,27 @@ export function mountConnectionScreen(
       event.preventDefault();
       openDropdown.handleKey(keyCode);
       updateDirtyStatus();
+      return;
+    }
+
+    // While pairing, Back cancels and the arrows move between its buttons.
+    if (pairing.isOpen()) {
+      if (keyCode === remoteKeys.back) {
+        event.preventDefault();
+        pairing.close();
+        pairButton.focus();
+      } else if (keyCode === remoteKeys.up || keyCode === remoteKeys.left) {
+        event.preventDefault();
+        pairing.focusByOffset(-1);
+      } else if (keyCode === remoteKeys.down || keyCode === remoteKeys.right) {
+        event.preventDefault();
+        pairing.focusByOffset(1);
+      } else if (keyCode === remoteKeys.enter) {
+        event.preventDefault();
+        suppressNextActionClick = true;
+        handleAction(activeElement ? activeElement.getAttribute("data-action") : null);
+      }
+
       return;
     }
 

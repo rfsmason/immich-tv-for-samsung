@@ -3327,6 +3327,72 @@ h2.support-title {
   fill: #000000;
 }
 
+/* Settings › Connection › Pair with phone (ADR 0024): the code and how to
+   use it beside the QR code, in place of the connection fields. */
+.phone-pairing {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-gap: 56px;
+  gap: 56px;
+  align-items: start;
+  max-width: 1240px;
+}
+
+.phone-pairing-copy {
+  display: grid;
+  grid-gap: 24px;
+  gap: 24px;
+  align-content: start;
+}
+
+h2.phone-pairing-title {
+  margin: 0;
+  font-size: 48px;
+}
+
+.phone-pairing-step {
+  max-width: 720px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.phone-pairing-step strong {
+  color: var(--text-primary);
+}
+
+.phone-pairing-code {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 72px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+/* The pairing QR code: black on white in every theme, like the Support Us
+   code (scripts/contrast-rules.mjs lists both rules as media-only). */
+.pairing-qr-tile {
+  line-height: 0;
+}
+
+.pairing-qr {
+  display: block;
+  width: 360px;
+  height: 360px;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.pairing-qr path {
+  fill: #000000;
+}
+
+.phone-pairing-actions > .focusable + .focusable {
+  margin-left: 18px;
+}
+
 .support-scan {
   margin: 12px 0 0;
   color: var(--text-muted);

@@ -166,6 +166,8 @@ describe("Settings remote navigation and actions", () => {
 
     pressKey(remoteKeys.down);
     expect(serverUrl.readOnly).toBe(true);
+    expect(document.activeElement).toBe(byId("pair-with-phone"));
+    pressKey(remoteKeys.down);
     expect(document.activeElement).toBe(byId("api-key"));
     expect(byId<HTMLInputElement>("api-key").type).toBe("password");
 

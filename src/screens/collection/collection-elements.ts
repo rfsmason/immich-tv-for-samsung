@@ -5,6 +5,7 @@ import type { ViewerElements } from "./viewer-types";
 
 export type AlbumDetailElements = ViewerElements & {
   grid: HTMLElement;
+  pinButton: HTMLButtonElement;
   retryButton: HTMLButtonElement;
   root: HTMLElement;
   sortButton: HTMLButtonElement;
@@ -40,6 +41,7 @@ export function readCollectionElements(documentRef: Document): AlbumDetailElemen
     assetViewerTitle: requireElement(documentRef, "asset-viewer-title"),
     assetViewerVideo: requireElement<HTMLVideoElement>(documentRef, "asset-viewer-video"),
     grid: requireElement(documentRef, "album-assets-grid"),
+    pinButton: requireElement<HTMLButtonElement>(documentRef, "collection-pin"),
     retryButton: requireElement<HTMLButtonElement>(documentRef, "collection-retry"),
     sortButton: requireElement<HTMLButtonElement>(documentRef, "collection-sort-order"),
     root: requireElement(documentRef, "album-detail-screen"),

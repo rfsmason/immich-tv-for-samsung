@@ -9,10 +9,13 @@ import type {
 import type { Memory, Person } from "../domain/home";
 import type { SearchCriteria } from "../domain/search";
 import type { ViewingSource } from "../domain/viewing-history";
+import { isAlbumPinned } from "../domain/album-pins";
 import { toUserMessage } from "../errors/app-error";
 import { getKeyCode } from "../platform/tizen/keys";
 import { formatAlbumName } from "../presentation/album-labels";
 import { formatMemoryContext, formatMemoryTitle } from "../presentation/memory-labels";
+import { formatPinResult } from "../presentation/album-pin-labels";
+import type { AlbumPins } from "../app/album-pins";
 import type { AppSettingsStore } from "../storage/app-settings-store";
 import { canApplyAlbumDetail } from "./album-assets-window";
 import { getRestoredViewerGridFocus } from "./asset-viewer-window";
@@ -23,6 +26,7 @@ import {
 } from "./async-generation";
 import type { Logger } from "../logging/logger";
 import type { PassiveViewing } from "../platform/tizen/screensaver";
+import { createAlbumPinControl } from "./collection/album-pin-control";
 import { createAssetViewer } from "./collection/asset-viewer";
 import {
   createCollectionGrid,
@@ -67,6 +71,8 @@ import {
 // collections into it.
 
 type AlbumDetailScreenOptions = {
+  // The account's pinned albums; without them, albums show no Pin button.
+  albumPins?: AlbumPins;
   documentRef?: Document;
   onBack(lastViewedAssetId?: string): void;
   onReturnToShell?(): void;
@@ -136,14 +142,29 @@ export function mountAlbumDetailScreen(
   let sessionAlbumOrders: Record<string, SortOrder> = {};
   // The last People or Search collection, reloaded when its order reverses.
   let lastRemoteCollection: RemoteCollection | null = null;
+  // Left from the header's first button reaches Retry, or the left rail.
+  const leaveHeaderLeft = () => {
+    if (!elements.retryButton.hidden) {
+      elements.retryButton.focus();
+    } else {
+      options.onReturnToShell?.();
+    }
+  };
+  const pinControl = createAlbumPinControl({
+    button: elements.pinButton,
+    onDown: () => focusFirstAsset(),
+    onLeft: leaveHeaderLeft,
+    onRight: () => {
+      sortControl.focus();
+    },
+    onToggle: () => toggleAlbumPin()
+  });
   const sortControl = createCollectionSortControl({
     button: elements.sortButton,
     onDown: () => focusFirstAsset(),
     onLeft() {
-      if (!elements.retryButton.hidden) {
-        elements.retryButton.focus();
-      } else {
-        options.onReturnToShell?.();
+      if (!pinControl.focus()) {
+        leaveHeaderLeft();
       }
     },
     onToggle: () => toggleSortOrder()
@@ -163,9 +184,10 @@ export function mountAlbumDetailScreen(
     },
     focusControls: () => focusScreenControls(),
     header: {
-      focus: () => sortControl.focus(),
-      handleKeydown: (event, keyCode) => sortControl.handleKeydown(event, keyCode),
-      hasFocus: () => sortControl.isFocused()
+      focus: () => sortControl.focus() || pinControl.focus(),
+      handleKeydown: (event, keyCode) =>
+        sortControl.handleKeydown(event, keyCode) || pinControl.handleKeydown(event, keyCode),
+      hasFocus: () => sortControl.isFocused() || pinControl.isFocused()
     },
     onOpenAsset: (index) => openViewer(index),
     onRetry: () => retryFailedLoad(),
@@ -327,6 +349,7 @@ export function mountAlbumDetailScreen(
     if (source || !sortControl.isFocused()) {
       sortControl.render(readCollectionSort(source)?.order || null);
     }
+    renderAlbumPin(source?.kind === "album" ? source.id : null);
     timeline.reset();
     leaveTimelineRail(model);
     model.paging = createCollectionPaging();
@@ -344,7 +367,7 @@ export function mountAlbumDetailScreen(
   // parent; Photos hands it to the left rail, but only when focus is on this
   // screen, so it never pulls focus off the rail (such as from Refresh).
   function focusScreenControls(): void {
-    if (sortControl.isFocused()) {
+    if (sortControl.isFocused() || pinControl.isFocused()) {
       return;
     }
 
@@ -361,6 +384,13 @@ export function mountAlbumDetailScreen(
     elements.retryButton.hidden = true;
     model.contentFocusRequested = false;
     beginCollection(null);
+    renderAlbumPin(album.id);
+    // The account may not be known yet (the album opened from Home).
+    void options.albumPins?.identify().then(() => {
+      if (currentAlbum?.id === album.id) {
+        renderAlbumPin(album.id);
+      }
+    });
     model.load = { status: "loading", request: { kind: "album", album, parent } };
     model.view = { kind: "grid", focus: "assets" };
     elements.assetPlaceholder.hidden = true;
@@ -605,6 +635,37 @@ export function mountAlbumDetailScreen(
     model.focusedIndex = 0;
     model.preferredColumn = 0;
     grid.refreshAroundFocus();
+  }
+
+  // Shows the Pin button for an album with its pinned state, or hides it
+  // for other collections, unless it has focus (an album reloading).
+  function renderAlbumPin(albumId: string | null): void {
+    if (albumId && options.albumPins) {
+      pinControl.render(isAlbumPinned(options.albumPins.load(), albumId));
+    } else if (!pinControl.isFocused()) {
+      pinControl.render(null);
+    }
+  }
+
+  // Pins or unpins the album shown, or says why it can't; Albums shows the
+  // change when it is next shown.
+  function toggleAlbumPin(): void {
+    const pins = options.albumPins;
+    const albumId = currentAlbum?.id;
+
+    if (!pins || !albumId) {
+      return;
+    }
+
+    const message = formatPinResult(pins.toggle(albumId));
+
+    if (message) {
+      grid.setStatus(message, "error");
+    } else {
+      grid.updateStatus();
+    }
+
+    pinControl.render(isAlbumPinned(pins.load(), albumId));
   }
 
   // Reverses the collection's order and reloads it from its start. Photos,

@@ -1,3 +1,4 @@
+import type { AlbumPins } from "../app/album-pins";
 import type { AlbumService } from "../app/album-service";
 import type { Album } from "../domain/album";
 import {
@@ -8,6 +9,7 @@ import {
   sortAlbums,
   type AlbumSortOrder
 } from "../domain/album-sort";
+import { isAlbumPinned, orderPinnedAlbumsFirst } from "../domain/album-pins";
 import { toUserMessage } from "../errors/app-error";
 import { getNextGridIndex, isGridRowEnd, type GridDirection } from "../navigation/grid-navigation";
 import { getKeyCode, readChannelDirection, remoteKeys } from "../platform/tizen/keys";
@@ -51,6 +53,8 @@ type AlbumsScreenOptions = {
   documentRef?: Document;
   onOpenAlbum(album: Album): void;
   onReturnToShell?(): void;
+  // The account's pinned albums, shown first; none without them.
+  pins?: AlbumPins;
   service: AlbumService;
   sortStore?: AlbumSortStore;
 };
@@ -63,6 +67,7 @@ type AlbumsScreenState = {
   // The albums as Immich listed them, kept to sort again.
   loadedAlbums: Album[];
   sortOrder: AlbumSortOrder;
+  pinnedIds: string[];
   contentFocusRequested: boolean;
   focusedIndex: number;
   hasLoaded: boolean;
@@ -90,6 +95,7 @@ export function mountAlbumsScreen(options: AlbumsScreenOptions): AlbumsScreenCon
     albums: [],
     loadedAlbums: [],
     sortOrder: normalizeAlbumSortOrder(options.sortStore?.load() ?? defaultAlbumSortOrder),
+    pinnedIds: [],
     contentFocusRequested: false,
     focusedIndex: 0,
     hasLoaded: false,
@@ -199,6 +205,7 @@ export function mountAlbumsScreen(options: AlbumsScreenOptions): AlbumsScreenCon
       }
 
       if (state.albums.length > 0) {
+        applyPins(options, state);
         renderAlbums(elements, options, state, state.loadGeneration, state.contentFocusRequested);
         return;
       }
@@ -253,7 +260,8 @@ async function loadAlbums(
   revokeThumbnails(options, state);
 
   try {
-    const albums = await options.service.loadAlbums();
+    // The account, for its pins, alongside its albums: one cached request.
+    const [albums] = await Promise.all([options.service.loadAlbums(), options.pins?.identify()]);
 
     if (!isCurrentGeneration(state, generation) || elements.root.hidden) {
       return;
@@ -261,7 +269,9 @@ async function loadAlbums(
 
     state.hasLoaded = true;
     state.loadedAlbums = albums;
-    state.albums = sortAlbums(albums, state.sortOrder);
+    // A new list starts from its first album, not the one focused before.
+    state.albums = [];
+    applyPins(options, state);
     // Content focus requested while loading (for example from Home's See more)
     // moves to the first album, unless the user has since left the screen.
     const focusRequested =
@@ -312,6 +322,33 @@ function renderAlbums(
   loadThumbnailsNearFocus(elements, options, state, generation);
 }
 
+// Orders the loaded albums with the account's pins, dropping its pins for
+// albums no longer in its library. Focus stays on the album it was on.
+function applyPins(options: AlbumsScreenOptions, state: AlbumsScreenState): void {
+  const pinnedIds = options.pins?.keepFor(state.loadedAlbums) ?? [];
+  const focusedId = state.albums[state.focusedIndex]?.id;
+
+  state.pinnedIds = pinnedIds;
+  state.albums = orderPinnedAlbumsFirst(sortAlbums(state.loadedAlbums, state.sortOrder), pinnedIds);
+
+  const focusedIndex = focusedId ? findAlbumIndex(state.albums, focusedId) : -1;
+
+  if (focusedIndex !== -1 && focusedIndex !== state.focusedIndex) {
+    state.focusedIndex = focusedIndex;
+    state.preferredColumn = focusedIndex % columnCount;
+  }
+}
+
+function findAlbumIndex(albums: Album[], albumId: string): number {
+  for (let index = 0; index < albums.length; index += 1) {
+    if (albums[index]?.id === albumId) {
+      return index;
+    }
+  }
+
+  return -1;
+}
+
 function renderAlbumWindow(elements: AlbumsScreenElements, state: AlbumsScreenState): void {
   const window = calculateRenderedAssetWindow({
     columnCount,
@@ -341,7 +378,11 @@ function renderAlbumWindow(elements: AlbumsScreenElements, state: AlbumsScreenSt
       continue;
     }
 
-    const tile = createAlbumTile(elements.root.ownerDocument, album);
+    const tile = createAlbumTile(
+      elements.root.ownerDocument,
+      album,
+      isAlbumPinned(state.pinnedIds, album.id)
+    );
 
     tile.setAttribute("data-album-index", String(index));
     tile.setAttribute("data-action", "open-album");
@@ -430,7 +471,7 @@ function applySortOrder(
 
   state.sortOrder = order;
   options.sortStore?.save(order);
-  state.albums = sortAlbums(state.loadedAlbums, order);
+  state.albums = orderPinnedAlbumsFirst(sortAlbums(state.loadedAlbums, order), state.pinnedIds);
   state.focusedIndex = 0;
   state.preferredColumn = 0;
 
@@ -822,7 +863,7 @@ function renderThumbnail(
   }
 
   setAlbumTileCover(tile, url);
-  tile.setAttribute("aria-label", albumTileLabel(album));
+  tile.setAttribute("aria-label", albumTileLabel(album, tile.hasAttribute("data-pinned")));
 }
 
 function revokeThumbnails(options: AlbumsScreenOptions, state: AlbumsScreenState): void {

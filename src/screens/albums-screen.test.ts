@@ -6,6 +6,8 @@ import { AppError } from "../errors/app-error";
 import { remoteKeys } from "../platform/tizen/keys";
 import { byId, loadAppMarkup, pressKey } from "../test/app-markup";
 import { testAlbum } from "../test/album";
+import type { AlbumPins } from "../app/album-pins";
+import { testAlbumPins } from "../test/album-pins";
 import {
   mountAlbumsScreen,
   type AlbumSortStore,
@@ -23,7 +25,11 @@ function album(index: number, thumbnailAssetId: string | null = null): Album {
 
 let screen: AlbumsScreenController | null = null;
 
-function mount(loadAlbums: AlbumService["loadAlbums"], sortStore?: AlbumSortStore) {
+function mount(
+  loadAlbums: AlbumService["loadAlbums"],
+  sortStore?: AlbumSortStore,
+  pins?: AlbumPins
+) {
   const onOpenAlbum = vi.fn();
   const onReturnToShell = vi.fn();
   const service = {
@@ -37,6 +43,7 @@ function mount(loadAlbums: AlbumService["loadAlbums"], sortStore?: AlbumSortStor
   screen = mountAlbumsScreen({
     onOpenAlbum,
     onReturnToShell,
+    pins,
     service: service as unknown as AlbumService,
     sortStore
   });
@@ -56,7 +63,45 @@ afterEach(() => {
   screen = null;
 });
 
+const names = () =>
+  Array.from(tiles()).map((tile) => tile.querySelector(".album-name")?.textContent);
+
 describe("Albums screen", () => {
+  it("shows pinned albums first with a badge, and drops pins for deleted albums", async () => {
+    const pins = testAlbumPins(["album-3", "deleted", "album-1"]);
+    mount(async () => Array.from({ length: 4 }, (_, index) => album(index)), undefined, pins.pins);
+
+    screen!.show();
+    await vi.waitFor(() => expect(tiles()).toHaveLength(4));
+
+    expect(names()).toEqual(["Album 1", "Album 3", "Album 0", "Album 2"]);
+    expect(tiles()[0]?.querySelector(".album-pin-badge")).not.toBeNull();
+    expect(tiles()[2]?.querySelector(".album-pin-badge")).toBeNull();
+    expect(tiles()[0]?.getAttribute("aria-label")).toBe("Album 1, 2 assets, pinned");
+    expect(pins.pinned()).toEqual(["album-3", "album-1"]);
+  });
+
+  it("shows a pin made elsewhere when shown again, keeping focus on the same album", async () => {
+    const pins = testAlbumPins();
+    mount(async () => Array.from({ length: 4 }, (_, index) => album(index)), undefined, pins.pins);
+
+    screen!.show();
+    await vi.waitFor(() => expect(tiles()).toHaveLength(4));
+    screen!.focusContent();
+    pressKey(remoteKeys.right);
+    pressKey(remoteKeys.right);
+    expect(focusedIndex()).toBe("2");
+
+    // Pinned from the album's header while Albums was hidden.
+    screen!.hide();
+    pins.store.save(pins.scope, ["album-2"]);
+    screen!.show();
+    screen!.focusContent();
+
+    expect(names()).toEqual(["Album 2", "Album 0", "Album 1", "Album 3"]);
+    expect(focusedIndex()).toBe("0");
+  });
+
   it("loads albums once when first shown, then renders a five-column grid", async () => {
     const albums = Array.from({ length: 12 }, (_, index) => album(index));
     const { service } = mount(async () => albums);

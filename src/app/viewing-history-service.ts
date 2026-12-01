@@ -2,6 +2,7 @@ import { createImmichClient } from "../api/immich/client";
 import type { RequestTimeouts } from "../api/immich/http";
 import type { AlbumAsset, AlbumAssetPage } from "../domain/album";
 import type { ConnectionSettings } from "../domain/connection";
+import { createAccountIdentity, type AccountIdentity } from "./account-identity";
 import type { ViewingHistoryEntry, ViewingSource } from "../domain/viewing-history";
 import { AppError } from "../errors/app-error";
 import type { Logger } from "../logging/logger";
@@ -16,12 +17,20 @@ export type ViewingHistoryService = {
 export function createViewingHistoryService(options: {
   connections: ConnectionSettingsStore;
   history: ViewingHistoryStore;
+  // Shared with pinned albums, so the TV asks Immich who the user is once.
+  identity?: AccountIdentity;
   logger: Logger;
   fetchImpl?: typeof fetch;
   now?: () => number;
   timeouts?: Partial<RequestTimeouts>;
 }): ViewingHistoryService {
-  let identity: { settings: ConnectionSettings; scope: Promise<string> } | null = null;
+  const identity =
+    options.identity ??
+    createAccountIdentity({
+      fetchImpl: options.fetchImpl,
+      logger: options.logger,
+      timeouts: options.timeouts
+    });
   let pending = Promise.resolve();
   let writing = false;
   let queued: { settings: ConnectionSettings; entry: ViewingHistoryEntry }[] = [];
@@ -37,17 +46,7 @@ export function createViewingHistoryService(options: {
       logger: options.logger,
       timeouts: options.timeouts
     });
-    if (!identity || !sameConnection(settings, identity.settings)) {
-      const scope = client
-        .getCurrentUser()
-        .then((user) => JSON.stringify([settings.serverUrl, user.id]));
-      const nextIdentity = { settings, scope };
-      identity = nextIdentity;
-      void scope.catch(() => {
-        if (identity === nextIdentity) identity = null;
-      });
-    }
-    return { settings, client, scope: identity.scope };
+    return { settings, client, scope: identity.scope(settings) };
   }
   return {
     record(asset, source) {

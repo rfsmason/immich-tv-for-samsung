@@ -10,6 +10,7 @@ import { formatLibraryViewTitle } from "../presentation/library-labels";
 import type { HomeAssetRailId } from "../screens/home/home-model";
 import { viewingHistoryLimit } from "../storage/viewing-history-store";
 import { mountAlbumsScreen } from "../screens/albums-screen";
+import type { AlbumPins } from "./album-pins";
 import { mountAmbientScreen } from "../screens/ambient/ambient-screen";
 import { mountConnectionScreen } from "../screens/connection-screen";
 import { mountExitConfirmation } from "../screens/exit-confirmation";
@@ -63,6 +64,8 @@ type AppRoute =
 
 export type ApplicationDependencies = {
   albumService: AlbumService;
+  // Pinned albums for each Immich account; without them, no pins.
+  albumPins?: AlbumPins;
   connectionService: ConnectionService;
   documentRef?: Document;
   lifecycle: AppLifecycle;
@@ -258,6 +261,7 @@ export function composeApplication(dependencies: ApplicationDependencies): Appli
     settingsStore,
     supportPage: dependencies.supportPage
   });
+  const albumPins = dependencies.albumPins;
   const albumsScreen = mountAlbumsScreen({
     documentRef,
     onOpenAlbum(album) {
@@ -266,6 +270,7 @@ export function composeApplication(dependencies: ApplicationDependencies): Appli
     onReturnToShell() {
       shell.focusActiveDestinationNav();
     },
+    pins: albumPins,
     service: albumService,
     sortStore: {
       load: () => settingsStore.load().albumSort,
@@ -275,6 +280,7 @@ export function composeApplication(dependencies: ApplicationDependencies): Appli
     }
   });
   const collectionScreen = mountAlbumDetailScreen({
+    albumPins,
     documentRef,
     loadFeedPage: (feed, page) => loadFeedPage(feed, page),
     logger,

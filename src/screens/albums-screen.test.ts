@@ -138,6 +138,22 @@ describe("Albums screen", () => {
     expect(tiles()[1]?.querySelector(".album-name")?.textContent).toBe("Untitled album");
   });
 
+  it("shows when an album's photos were taken under its name", async () => {
+    mount(async () => [
+      { ...album(0), assetCount: 312, endDate: "2024-06-30", startDate: "2024-03-01" },
+      album(1)
+    ]);
+
+    screen!.show();
+    await vi.waitFor(() => expect(tiles()).toHaveLength(2));
+
+    expect(tiles()[0]?.querySelector(".album-count")?.textContent).toBe(
+      "Mar–Jun 2024 · 312 assets"
+    );
+    expect(tiles()[0]?.getAttribute("aria-label")).toBe("Album 0, Mar–Jun 2024, 312 assets");
+    expect(tiles()[1]?.querySelector(".album-count")?.textContent).toBe("2 assets");
+  });
+
   it("shows an empty library and leaves focus with the rail", async () => {
     const { onReturnToShell } = mount(async () => []);
 

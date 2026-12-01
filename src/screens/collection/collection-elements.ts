@@ -4,6 +4,10 @@ import type { ViewerElements } from "./viewer-types";
 // date rail, and the full-screen viewer.
 
 export type AlbumDetailElements = ViewerElements & {
+  // An album's description and its dates, count and sharing, under the
+  // title; hidden for other collections.
+  description: HTMLElement;
+  info: HTMLElement;
   grid: HTMLElement;
   retryButton: HTMLButtonElement;
   root: HTMLElement;
@@ -39,6 +43,8 @@ export function readCollectionElements(documentRef: Document): AlbumDetailElemen
     assetViewerSpinner: requireElement(documentRef, "asset-viewer-spinner"),
     assetViewerTitle: requireElement(documentRef, "asset-viewer-title"),
     assetViewerVideo: requireElement<HTMLVideoElement>(documentRef, "asset-viewer-video"),
+    description: requireElement(documentRef, "album-detail-description"),
+    info: requireElement(documentRef, "album-detail-info"),
     grid: requireElement(documentRef, "album-assets-grid"),
     retryButton: requireElement<HTMLButtonElement>(documentRef, "collection-retry"),
     sortButton: requireElement<HTMLButtonElement>(documentRef, "collection-sort-order"),

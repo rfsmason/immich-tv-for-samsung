@@ -1,7 +1,13 @@
 import { defaultAppSettings } from "../domain/app-settings";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AlbumService } from "../app/album-service";
-import type { AlbumAsset, AlbumAssetPageToken, SortOrder, TimelineBucket } from "../domain/album";
+import type {
+  Album,
+  AlbumAsset,
+  AlbumAssetPageToken,
+  SortOrder,
+  TimelineBucket
+} from "../domain/album";
 import { TestDocument } from "../test/document";
 import { testAlbum } from "../test/album";
 import { mountAlbumDetailScreen } from "./album-detail-screen";
@@ -51,7 +57,12 @@ function bucketAssets(index: number): AlbumAsset[] {
 }
 
 function fixture(
-  options: { albumAssets?: number; buckets?: number; pageTotal?: number | null } = {}
+  options: {
+    albumAssets?: number;
+    albumDetail?: Partial<Album>;
+    buckets?: number;
+    pageTotal?: number | null;
+  } = {}
 ) {
   const documentRef = new TestDocument();
   const buckets = Array.from({ length: options.buckets ?? 3 }, (_, index) => bucket(index));
@@ -101,11 +112,9 @@ function fixture(
         total: options.pageTotal === undefined ? albumAssets.length : options.pageTotal
       }),
       loadAlbumDetail: vi.fn(async (id: string) => ({
-        assetCount: albumAssets.length,
-        id,
-        name: "Holiday",
-        order: "desc",
-        thumbnailAssetId: null
+        ...testAlbum({ assetCount: albumAssets.length, id, name: "Holiday" }),
+        ...options.albumDetail,
+        order: "desc"
       })),
       loadAssetThumbnailUrl: vi.fn().mockResolvedValue(null),
       loadAssetViewerStillUrl: vi.fn().mockResolvedValue(null),
@@ -188,6 +197,47 @@ let active: ReturnType<typeof fixture> | null = null;
 afterEach(() => {
   active?.controller.destroy();
   active = null;
+});
+
+describe("album header info", () => {
+  const dated = { endDate: "2024-06-30", startDate: "2024-03-01" };
+
+  it("shows an album's dates, count, sharing and description, and clears them for Photos", async () => {
+    const f = (active = fixture({
+      albumDetail: { ...dated, description: "The beach house", shared: true }
+    }));
+
+    f.controller.show(
+      testAlbum({ assetCount: 14, id: "album", name: "Holiday", ...dated }),
+      "albums"
+    );
+    await f.settled();
+
+    expect(f.byId("album-detail-info").textContent).toBe("Mar–Jun 2024 · 14 assets · Shared");
+    expect(f.byId("album-detail-info").hidden).toBe(false);
+    expect(f.byId("album-detail-description").textContent).toBe("The beach house");
+    expect(f.byId("album-detail-description").hidden).toBe(false);
+
+    f.controller.showPhotos();
+    await f.settled();
+
+    expect(f.byId("album-detail-title").textContent).toBe("Timeline");
+    expect(f.byId("album-detail-info").hidden).toBe(true);
+    expect(f.byId("album-detail-description").hidden).toBe(true);
+  });
+
+  it("hides the description of an album without one", async () => {
+    const f = (active = fixture({ albumDetail: dated }));
+
+    f.controller.show(
+      testAlbum({ assetCount: 14, id: "album", name: "Holiday", ...dated }),
+      "albums"
+    );
+    await f.settled();
+
+    expect(f.byId("album-detail-info").textContent).toBe("Mar–Jun 2024 · 14 assets");
+    expect(f.byId("album-detail-description").hidden).toBe(true);
+  });
 });
 
 describe("album grid remote navigation", () => {

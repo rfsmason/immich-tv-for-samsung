@@ -1,12 +1,20 @@
 import type { Album } from "../../domain/album";
 import { formatAlbumName } from "../../presentation/album-labels";
+import { formatAlbumDateRange } from "../../presentation/date-labels";
+import { formatAlbumAssetCount, formatAlbumTileInfo } from "../../presentation/album-info-labels";
 
 // An album as a remote-focusable square tile: its cover, or its initial
-// until the cover loads, under its name and asset count. The Albums screen
-// and Search's album picker use it.
+// until the cover loads, under its name, when its photos were taken and its
+// asset count. The Albums screen and Search's album picker use it.
 
 export function albumTileLabel(album: Album): string {
-  return `${formatAlbumName(album)}, ${formatAssetCount(album.assetCount)}`;
+  return [
+    formatAlbumName(album),
+    formatAlbumDateRange(album),
+    formatAlbumAssetCount(album.assetCount)
+  ]
+    .filter(Boolean)
+    .join(", ");
 }
 
 export function createAlbumTile(documentRef: Document, album: Album): HTMLButtonElement {
@@ -30,7 +38,7 @@ export function createAlbumTile(documentRef: Document, album: Album): HTMLButton
 
   const count = documentRef.createElement("span");
   count.className = "album-count";
-  count.textContent = formatAssetCount(album.assetCount);
+  count.textContent = formatAlbumTileInfo(album);
   meta.appendChild(count);
 
   tile.appendChild(meta);
@@ -73,10 +81,6 @@ export function setAlbumTileCover(tile: HTMLElement, url: string): void {
   if (placeholder) {
     tile.replaceChild(stage, placeholder);
   }
-}
-
-function formatAssetCount(count: number): string {
-  return count === 1 ? "1 asset" : `${count} assets`;
 }
 
 function readAlbumInitial(name: string): string {

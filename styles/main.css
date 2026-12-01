@@ -1067,6 +1067,27 @@ h1.screen-heading-subtle {
   white-space: nowrap;
 }
 
+/* An album's dates, count and sharing, then its description (two lines at
+   most), under its name. Other collections hide both. */
+.collection-info,
+.collection-description {
+  max-width: 1080px;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.collection-description {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: 4px;
+  font-weight: 600;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
 .home-rail-status {
   margin: 0 0 8px;
   font-size: 20px;

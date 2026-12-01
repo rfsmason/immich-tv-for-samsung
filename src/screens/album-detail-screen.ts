@@ -11,6 +11,7 @@ import type { SearchCriteria } from "../domain/search";
 import type { ViewingSource } from "../domain/viewing-history";
 import { toUserMessage } from "../errors/app-error";
 import { getKeyCode } from "../platform/tizen/keys";
+import { formatAlbumHeaderInfo } from "../presentation/album-info-labels";
 import { formatAlbumName } from "../presentation/album-labels";
 import { formatMemoryContext, formatMemoryTitle } from "../presentation/memory-labels";
 import type { AppSettingsStore } from "../storage/app-settings-store";
@@ -369,6 +370,7 @@ export function mountAlbumDetailScreen(
     timeline.hide();
     grid.clear();
     elements.title.textContent = formatAlbumName(album);
+    showAlbumInfo(album);
     grid.setStatus("Loading album assets...", "pending");
     focusScreenControls();
     grid.resetThumbnails();
@@ -389,6 +391,7 @@ export function mountAlbumDetailScreen(
       };
       sortControl.render(model.source.order);
       elements.title.textContent = formatAlbumName(detail);
+      showAlbumInfo(detail);
       model.total = detail.assetCount > 0 ? detail.assetCount : null;
 
       const firstAssetPage = await options.service.loadAlbumAssetsPage(
@@ -444,6 +447,7 @@ export function mountAlbumDetailScreen(
     grid.clear();
     elements.timeline.textContent = "";
     elements.title.textContent = "Timeline";
+    showAlbumInfo(null);
     grid.setStatus("Loading photos...", "pending");
     focusScreenControls();
     grid.resetThumbnails();
@@ -573,6 +577,7 @@ export function mountAlbumDetailScreen(
     model.view =
       input.initialView === "grid" ? { kind: "grid", focus: "assets" } : { kind: "viewer" };
     elements.title.textContent = input.title;
+    showAlbumInfo(null);
     elements.grid.hidden = input.initialView !== "grid";
     elements.assetPlaceholder.hidden = true;
     timeline.hide();
@@ -652,8 +657,21 @@ export function mountAlbumDetailScreen(
     }
   }
 
+  // Albums show when their photos were taken, their count, sharing and
+  // description under the title; every other collection clears them.
+  function showAlbumInfo(album: Album | null): void {
+    const info = album ? formatAlbumHeaderInfo(album) : "";
+    const description = album ? album.description : "";
+
+    elements.info.textContent = info;
+    elements.info.hidden = !info;
+    elements.description.textContent = description;
+    elements.description.hidden = !description;
+  }
+
   function restorePhotos(): void {
     elements.title.textContent = "Timeline";
+    showAlbumInfo(null);
     elements.assetPlaceholder.hidden = true;
     elements.grid.hidden = false;
     elements.timeline.hidden = false;

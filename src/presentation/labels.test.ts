@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { emptySearchCriteria } from "../domain/search";
+import { formatAlbumHeaderInfo, formatAlbumTileInfo } from "./album-info-labels";
 import { formatAlbumName } from "./album-labels";
 import { formatTimelineBucketLabel, formatTimelineBucketYear } from "./date-labels";
 import { formatDurationLabel } from "./duration-labels";
@@ -70,6 +71,31 @@ describe("album labels", () => {
     expect(formatAlbumName({ name: "Summer Example" })).toBe("Summer Example");
     expect(formatAlbumName({ name: "" })).toBe("Untitled album");
     expect(formatAlbumName({ name: "   " })).toBe("Untitled album");
+  });
+});
+
+describe("album info labels", () => {
+  const album = {
+    assetCount: 312,
+    endDate: "2024-06-30",
+    shared: false,
+    startDate: "2024-03-01"
+  };
+
+  it("puts when the photos were taken before the count on a tile", () => {
+    expect(formatAlbumTileInfo(album)).toBe("Mar–Jun 2024 · 312 assets");
+    expect(formatAlbumTileInfo({ ...album, assetCount: 1 })).toBe("Mar–Jun 2024 · 1 asset");
+    expect(formatAlbumTileInfo({ ...album, endDate: null, startDate: null })).toBe("312 assets");
+  });
+
+  it("adds sharing to the album screen's line", () => {
+    expect(formatAlbumHeaderInfo(album)).toBe("Mar–Jun 2024 · 312 assets");
+    expect(formatAlbumHeaderInfo({ ...album, shared: true })).toBe(
+      "Mar–Jun 2024 · 312 assets · Shared"
+    );
+    expect(
+      formatAlbumHeaderInfo({ assetCount: 0, endDate: null, shared: true, startDate: null })
+    ).toBe("0 assets · Shared");
   });
 });
 

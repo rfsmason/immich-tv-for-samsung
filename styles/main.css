@@ -236,7 +236,9 @@ body {
 }
 
 html.settings-text-entry-active,
-body.settings-text-entry-active {
+body.settings-text-entry-active,
+html.text-entry-active,
+body.text-entry-active {
   width: 1920px;
   min-width: 1920px;
   height: 1080px;
@@ -342,7 +344,8 @@ input {
   --rail-width: 72px;
 }
 
-.settings-text-entry-active .app-shell {
+.settings-text-entry-active .app-shell,
+.text-entry-active .app-shell {
   position: fixed;
   top: 0;
   left: 0;
@@ -591,6 +594,17 @@ button.top-nav-item[aria-current="page"] {
 
 .collection-sort-order[data-sort-order="oldest-first"] .collection-sort-order-icon {
   transform: rotate(90deg);
+}
+
+/* The album Pin button: a tilted, faint pin until pinned, then upright. */
+.collection-pin-icon {
+  opacity: 0.6;
+  transform: rotate(45deg);
+}
+
+.collection-pin[aria-pressed="true"] .collection-pin-icon {
+  opacity: 1;
+  transform: none;
 }
 
 .setup-panel {
@@ -1258,6 +1272,26 @@ h1.screen-heading-subtle {
   color: var(--text-muted);
   font-size: 18px;
   font-weight: 700;
+}
+
+/* A pinned album's badge, over the cover's top-right corner. */
+.album-pin-badge {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 44px;
+  height: 44px;
+  padding: 9px;
+  border-radius: 50%;
+  background: var(--badge-fill-strong);
+  line-height: 0;
+}
+
+.album-pin-badge > svg {
+  display: block;
+  width: 26px;
+  height: 26px;
+  fill: var(--text-strong);
 }
 
 .album-detail-screen {
@@ -2996,6 +3030,30 @@ button.asset-viewer-faces[aria-pressed="true"]:focus {
    Albums grid starts below them: the first row's focus ring clears Sort. */
 .albums-screen .albums-grid {
   margin-top: 36px;
+}
+
+/* Find and Show, left of Sort in the same header row, take Sort's 64px
+   height too, so none of them reaches the first row of albums. Find is as
+   wide as a drop-down, with its text visible while typing. */
+.header-actions > input.focusable.albums-find {
+  width: 380px;
+  height: 64px;
+  min-height: 64px;
+  padding: 0 24px;
+  font-size: 24px;
+}
+
+.albums-show-field .focusable.dropdown-control {
+  min-width: 250px;
+  height: 64px;
+  min-height: 64px;
+  padding: 0 24px;
+  font-size: 24px;
+}
+
+.albums-show-field .dropdown-list {
+  right: 0;
+  left: auto;
 }
 
 .albums-sort-field .dropdown-list {

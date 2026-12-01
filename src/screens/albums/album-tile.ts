@@ -2,18 +2,24 @@ import type { Album } from "../../domain/album";
 import { formatAlbumName } from "../../presentation/album-labels";
 
 // An album as a remote-focusable square tile: its cover, or its initial
-// until the cover loads, under its name and asset count. The Albums screen
-// and Search's album picker use it.
+// until the cover loads, under its name and asset count, with a pin badge
+// when it is pinned. The Albums screen and Search's album picker use it.
 
-export function albumTileLabel(album: Album): string {
-  return `${formatAlbumName(album)}, ${formatAssetCount(album.assetCount)}`;
+export function albumTileLabel(album: Album, pinned = false): string {
+  const label = `${formatAlbumName(album)}, ${formatAssetCount(album.assetCount)}`;
+
+  return pinned ? `${label}, pinned` : label;
 }
 
-export function createAlbumTile(documentRef: Document, album: Album): HTMLButtonElement {
+export function createAlbumTile(
+  documentRef: Document,
+  album: Album,
+  pinned = false
+): HTMLButtonElement {
   const tile = documentRef.createElement("button");
   tile.className = "focusable album-tile";
   tile.type = "button";
-  tile.setAttribute("aria-label", albumTileLabel(album));
+  tile.setAttribute("aria-label", albumTileLabel(album, pinned));
 
   const placeholder = documentRef.createElement("span");
   placeholder.className = "album-cover-placeholder";
@@ -34,6 +40,11 @@ export function createAlbumTile(documentRef: Document, album: Album): HTMLButton
   meta.appendChild(count);
 
   tile.appendChild(meta);
+
+  if (pinned) {
+    tile.setAttribute("data-pinned", "true");
+    tile.appendChild(createPinBadge(documentRef));
+  }
 
   return tile;
 }
@@ -73,6 +84,25 @@ export function setAlbumTileCover(tile: HTMLElement, url: string): void {
   if (placeholder) {
     tile.replaceChild(stage, placeholder);
   }
+}
+
+function createPinBadge(documentRef: Document): HTMLElement {
+  const badge = documentRef.createElement("span");
+  const svgNamespace = "http://www.w3.org/2000/svg";
+  const icon = documentRef.createElementNS(svgNamespace, "svg");
+  const path = documentRef.createElementNS(svgNamespace, "path");
+
+  badge.className = "album-pin-badge";
+  badge.setAttribute("aria-hidden", "true");
+  icon.setAttribute("viewBox", "0 0 24 24");
+  path.setAttribute(
+    "d",
+    "M16 9V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7H19v-2c-1.66 0-3-1.34-3-3z"
+  );
+  icon.appendChild(path);
+  badge.appendChild(icon);
+
+  return badge;
 }
 
 function formatAssetCount(count: number): string {

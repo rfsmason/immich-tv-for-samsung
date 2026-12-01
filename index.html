@@ -151,6 +151,20 @@
             <h1 id="albums-title" class="screen-heading-subtle">Albums</h1>
           </div>
           <div class="header-actions" role="group" aria-label="Album controls">
+            <input
+              id="albums-find"
+              class="focusable albums-find"
+              type="text"
+              inputmode="none"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="Find albums"
+              aria-label="Find albums by name or description"
+              readonly
+            >
+            <div class="dropdown-field albums-show-field">
+              <button id="albums-show" class="focusable dropdown-control" type="button" data-value="all"></button>
+            </div>
             <div class="dropdown-field albums-sort-field">
               <button id="albums-sort" class="focusable dropdown-control" type="button" data-value="newest"></button>
             </div>
@@ -171,6 +185,19 @@
           </div>
           <div class="header-actions" role="group" aria-label="Collection controls">
             <button id="collection-retry" class="focusable" type="button" hidden>Retry</button>
+            <button
+              id="collection-pin"
+              class="focusable icon-action asset-viewer-control collection-pin"
+              type="button"
+              aria-pressed="false"
+              aria-label="Pin album"
+              title="Pin album"
+              hidden
+            >
+              <svg class="asset-viewer-control-icon collection-pin-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M16 9V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7H19v-2c-1.66 0-3-1.34-3-3z"></path>
+              </svg>
+            </button>
             <button
               id="collection-sort-order"
               class="focusable icon-action asset-viewer-control collection-sort-order"

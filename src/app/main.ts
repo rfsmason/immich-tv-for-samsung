@@ -14,6 +14,9 @@ import { createConnectionService } from "./connection-service";
 import { supportLinksEnabled, supportPage } from "./distribution";
 import { applyInstallPreset } from "./install-preset";
 import { createViewingHistoryService } from "./viewing-history-service";
+import { createAccountIdentity } from "./account-identity";
+import { createAlbumPins } from "./album-pins";
+import { createLocalAlbumPinStore } from "../storage/album-pin-store";
 
 // Entry point: creates the real services and platform adapters for the TV
 // runtime, then composes and starts the application.
@@ -34,6 +37,8 @@ afterNextPaint(() => {
   const store = createLocalConnectionSettingsStore(window.localStorage);
   const fetchImpl = window.fetch.bind(window);
   const lifecycle = createAppLifecycle({ logger: consoleLogger });
+  // Who the user is, once per connection, for Recently Viewed and pins.
+  const identity = createAccountIdentity({ fetchImpl, logger: consoleLogger });
 
   registerOptionalRemoteKeys(window, consoleLogger);
   // Before the app starts, so it opens connected when an installer provided
@@ -47,6 +52,11 @@ afterNextPaint(() => {
 
   const application = composeApplication({
     albumService: createAlbumService({ fetchImpl, logger: consoleLogger, store }),
+    albumPins: createAlbumPins({
+      connections: store,
+      identity,
+      store: createLocalAlbumPinStore(window.localStorage)
+    }),
     connectionService: createConnectionService({ fetchImpl, logger: consoleLogger, store }),
     lifecycle,
     logger: consoleLogger,
@@ -64,6 +74,7 @@ afterNextPaint(() => {
       connections: store,
       fetchImpl,
       history: createLocalViewingHistoryStore(window.localStorage),
+      identity,
       logger: consoleLogger
     })
   });

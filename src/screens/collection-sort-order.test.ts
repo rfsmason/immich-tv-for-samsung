@@ -5,6 +5,7 @@ import type { AlbumAsset, AlbumAssetPage, SortOrder, TimelineBucket } from "../d
 import { defaultAppSettings, type AppSettings } from "../domain/app-settings";
 import { TestDocument } from "../test/document";
 import { testAlbum } from "../test/album";
+import { testAlbumPins } from "../test/album-pins";
 import { mountAlbumDetailScreen } from "./album-detail-screen";
 import type { CollectionFeed } from "./collection/collection-model";
 
@@ -34,7 +35,7 @@ const page = (items: AlbumAsset[]): AlbumAssetPage => ({
   total: null
 });
 
-function fixture(initialSettings: Partial<AppSettings> = {}) {
+function fixture(initialSettings: Partial<AppSettings> = {}, pins = testAlbumPins()) {
   const documentRef = new TestDocument();
   let settings: AppSettings = { ...defaultAppSettings, ...initialSettings };
   const settingsStore = {
@@ -72,11 +73,13 @@ function fixture(initialSettings: Partial<AppSettings> = {}) {
   const loadFeedPage = vi.fn(async (feed: CollectionFeed) =>
     page(assets("order" in feed && feed.order === "oldest-first" ? "old" : "new", 8))
   );
+  const onReturnToShell = vi.fn();
   const controller = mountAlbumDetailScreen({
+    albumPins: pins.pins,
     documentRef: documentRef as unknown as Document,
     loadFeedPage,
     onBack: vi.fn(),
-    onReturnToShell: vi.fn(),
+    onReturnToShell,
     service: service as unknown as AlbumService,
     settingsStore
   });
@@ -99,6 +102,8 @@ function fixture(initialSettings: Partial<AppSettings> = {}) {
     documentRef,
     focusedAssetId,
     loadFeedPage,
+    onReturnToShell,
+    pinned: pins.pinned,
     press,
     service,
     settings: () => settings,
@@ -174,6 +179,94 @@ describe("collection sort order", () => {
     f.controller.show(album, "albums");
     await f.settled();
     expect(f.service.loadAlbumAssetsPage).toHaveBeenLastCalledWith("album", "newest-first", null);
+  });
+
+  it("pins and unpins an album from the Pin button left of the sort button", async () => {
+    const f = (active = fixture());
+    const pinButton = () => f.byId("collection-pin");
+    f.controller.show(testAlbum({ assetCount: 8, id: "album", name: "Holiday" }), "albums");
+    await f.settled();
+    expect(pinButton().hidden).toBe(false);
+    expect(pinButton().getAttribute("aria-pressed")).toBe("false");
+    f.controller.focusContent();
+
+    f.press(keys.up);
+    f.press(keys.left);
+    expect(f.documentRef.activeElement).toBe(pinButton());
+
+    f.press(keys.enter);
+    expect(f.pinned()).toEqual(["album"]);
+    expect(pinButton().getAttribute("aria-pressed")).toBe("true");
+    expect(pinButton().getAttribute("aria-label")).toBe("Unpin album");
+    expect(f.documentRef.activeElement).toBe(pinButton());
+
+    f.press(keys.right);
+    expect(f.documentRef.activeElement).toBe(f.sortButton());
+    f.press(keys.left);
+    f.press(keys.down);
+    expect(f.focusedAssetId()).toBe("new0");
+
+    // Opening the album again shows it pinned; OK unpins it.
+    f.controller.show(testAlbum({ assetCount: 8, id: "album", name: "Holiday" }), "albums");
+    await f.settled();
+    expect(pinButton().getAttribute("aria-pressed")).toBe("true");
+    f.controller.focusContent();
+    f.press(keys.up);
+    f.press(keys.left);
+    f.press(keys.enter);
+    expect(f.pinned()).toEqual([]);
+    expect(pinButton().getAttribute("aria-pressed")).toBe("false");
+
+    // Left from the Pin button returns to the rail.
+    f.press(keys.left);
+    expect(f.onReturnToShell).toHaveBeenCalledTimes(1);
+  });
+
+  it("says so, and keeps the pins as they are, when the account has the most pins", async () => {
+    const full = Array.from({ length: 200 }, (_, index) => `other-${index}`);
+    const pins = testAlbumPins(full);
+    const f = (active = fixture({}, pins));
+    f.controller.show(testAlbum({ assetCount: 8, id: "album", name: "Holiday" }), "albums");
+    await f.settled();
+    await vi.waitFor(() => expect(f.byId("collection-pin").hidden).toBe(false));
+    f.controller.focusContent();
+    f.press(keys.up);
+    f.press(keys.left);
+
+    f.press(keys.enter);
+    expect(f.pinned()).toEqual(full);
+    expect(f.byId("collection-pin").getAttribute("aria-pressed")).toBe("false");
+    expect(f.byId("album-detail-summary").textContent).toBe(
+      "You've pinned 200 albums, the most this TV keeps for one account. Unpin one first."
+    );
+  });
+
+  it("says why it can't pin when Immich doesn't say who the user is", async () => {
+    const pins = testAlbumPins([], { identify: false });
+    const f = (active = fixture({}, pins));
+    f.controller.show(testAlbum({ assetCount: 8, id: "album", name: "Holiday" }), "albums");
+    await f.settled();
+    f.controller.focusContent();
+    f.press(keys.up);
+    f.press(keys.left);
+
+    f.press(keys.enter);
+    expect(f.pinned()).toEqual([]);
+    expect(f.byId("album-detail-summary").textContent).toContain(
+      "Immich didn't say which user this is"
+    );
+  });
+
+  it("shows no Pin button outside albums", async () => {
+    const f = (active = fixture());
+    f.controller.showPhotos();
+    await f.settled();
+    expect(f.byId("collection-pin").hidden).toBe(true);
+
+    f.controller.focusContent();
+    f.press(keys.up);
+    f.press(keys.left);
+    expect(f.onReturnToShell).toHaveBeenCalledTimes(1);
   });
 
   it("opens a Home rail item newest first, and See more in the saved order", async () => {

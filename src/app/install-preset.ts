@@ -4,6 +4,7 @@ import type {
   ConnectionSettingsStore,
   KeyValueStorage
 } from "../storage/connection-settings-store";
+import { storageKeys } from "../storage/stored-value";
 import { validateConnectionSettings } from "../utils/url";
 
 // Connection details an installer wrote into the package (ADR 0022):
@@ -12,7 +13,7 @@ import { validateConnectionSettings } from "../utils/url";
 // the saved connection alone, so a change made in Settings on the TV stands
 // until the app is installed again with different details.
 
-const appliedPresetKey = "immich-tv.install-preset";
+const appliedPresetKey = storageKeys.installPreset;
 
 export type InstallPresetResult = "none" | "invalid" | "already-applied" | "applied";
 

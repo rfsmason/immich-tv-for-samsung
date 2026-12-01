@@ -1,6 +1,13 @@
 import type { AppSettings } from "../domain/app-settings";
 import { defaultAppSettings, normalizeAppSettings } from "../domain/app-settings";
+import { AppError } from "../errors/app-error";
 import type { KeyValueStorage } from "./connection-settings-store";
+import {
+  keepUnknownFields,
+  readStoredObject,
+  readStoredVersion,
+  writeStoredValue
+} from "./stored-value";
 
 export type AppSettingsStore = {
   load(): AppSettings;
@@ -34,9 +41,20 @@ export function createLocalAppSettingsStore(storage: KeyValueStorage): AppSettin
     },
     save(settings) {
       const normalized = normalizeAppSettings(settings);
-      const stored: StoredAppSettings = { ...normalized, schemaVersion: appSettingsSchemaVersion };
+      const previous = readStoredObject(storage, storageKey);
+      // Settings a newer release saved are kept, with its version, so going
+      // back to this release and forward again loses nothing (ADR 0025).
+      const stored = keepUnknownFields(previous, {
+        ...normalized,
+        schemaVersion: Math.max(
+          appSettingsSchemaVersion,
+          readStoredVersion(previous, "schemaVersion")
+        )
+      });
 
-      storage.setItem(storageKey, JSON.stringify(stored));
+      if (!writeStoredValue(storage, storageKey, stored)) {
+        throw new AppError("storage", "The TV refused to save the settings.");
+      }
 
       return normalized;
     }

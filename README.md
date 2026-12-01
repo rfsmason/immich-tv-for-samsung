@@ -141,6 +141,21 @@ Apps2Samsung's community catalogue can fill them in instead: its install form wr
 
 This is an intentional lightweight credential choice for the local TV app. The API key is not stored in source, not baked into release packages, not sent anywhere except the configured Immich server, and not logged by the app. Anyone with access to the TV runtime storage could potentially recover it, so use an Immich API key with only the access you are comfortable granting to the TV.
 
+### What the app keeps on the TV
+
+Everything the app saves is in the TV's `localStorage` for the app, and nowhere else. Nothing is sent anywhere except the Immich server you connect to.
+
+| Key | What it holds |
+|---|---|
+| `immich-tv.accounts` | Each saved account: its server address, API key, name (the Immich user's), and ambient album. |
+| `immich-tv.connection` | The account in use, in the format releases before accounts read, so going back to one keeps working. |
+| `immich-tv.app-settings` | Display, Home and Ambient settings, shared by every account. |
+| `immich-tv.album-pins` | Pinned albums for up to 8 accounts: album IDs only, by server and Immich user. |
+| `immich-tv.viewing-history` | Recently Viewed for up to 8 accounts: up to 50 asset IDs each, when they were viewed and where from. No photos or thumbnails. |
+| `immich-tv.install-preset` | A fingerprint of the connection details an installer provided, never the details themselves ([ADR 0022](docs/architecture/0022-install-preset.md)). |
+
+**Settings › Accounts › Reset this TV** removes all of them, after a second OK, and starts the app as if just installed. Uninstalling the app removes them too. Each value has a version, so an update can read what an older release saved, and an older release keeps what a newer one saved ([ADR 0025](docs/architecture/0025-stored-data.md)).
+
 `.env.example` remains only a development reference. Do not commit real API keys or private server details.
 
 ### Required API key permissions

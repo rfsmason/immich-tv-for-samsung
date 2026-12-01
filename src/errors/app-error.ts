@@ -1,5 +1,12 @@
 export type AppErrorKind =
-  "invalid-config" | "network" | "timeout" | "api" | "auth" | "permission" | "invalid-response";
+  | "invalid-config"
+  | "network"
+  | "timeout"
+  | "api"
+  | "auth"
+  | "permission"
+  | "invalid-response"
+  | "storage";
 
 type AppErrorOptions = {
   cause?: unknown;
@@ -59,6 +66,10 @@ export function toUserMessage(error: unknown): string {
     const feature = error.feature || "this";
 
     return `This Immich API key is not allowed to show ${feature}. Ask whoever manages Immich to allow ${feature} for this key, then try again.`;
+  }
+
+  if (error.kind === "storage") {
+    return "Couldn't save on this TV. Its storage may be full.";
   }
 
   if (error.kind === "invalid-response") {

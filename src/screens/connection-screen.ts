@@ -5,6 +5,11 @@ import { getKeyCode, remoteKeys } from "../platform/tizen/keys";
 import type { ConnectionService } from "../app/connection-service";
 import type { AppSettingsStore } from "../storage/app-settings-store";
 import { createConnectionSection } from "./settings/connection-section";
+import { createPhonePairing, type PhonePairing } from "./settings/phone-pairing";
+import { createAccountsSection, type AccountsSection } from "./settings/accounts-section";
+import type { AccountList } from "../domain/accounts";
+import { createPairClient, hasScheme, type PairClient } from "../api/pairing/pair-client";
+import { normalizeServerUrl } from "../utils/url";
 import type { AmbientSettings } from "../domain/ambient";
 import { readEffectiveAmbientSettings, type AppSettings } from "../domain/app-settings";
 import { createAmbientSection } from "./settings/ambient-section";
@@ -38,7 +43,17 @@ type SettingsBackOptions = {
 };
 
 type ConnectionScreenOptions = {
+  // The saved Immich accounts (#17); without them, Settings has no Accounts
+  // section.
+  accounts?: { list(): AccountList; setName(name: string): void };
   documentRef?: Document;
+  // Settings › Accounts asked to start a new account, switch to one, or
+  // remove one. The application does it, then updates Settings.
+  onAddAccount?(): void;
+  onRemoveAccount?(id: string): void;
+  onSwitchAccount?(id: string): void;
+  // Settings › Accounts › Reset this TV, after its second OK (ADR 0025).
+  onResetDevice?(): void;
   onBack?(options?: SettingsBackOptions): void;
   onReturnToShell?(): void;
   // Every successful Save, after the app settings are stored.
@@ -48,6 +63,8 @@ type ConnectionScreenOptions = {
   onSaved?(settings: ConnectionSettings): void;
   // Start now, with the Ambient section's current choices.
   onStartAmbient?(settings: AmbientSettings): void;
+  // The pairing service client (ADR 0024); tests replace it.
+  pairClient?: PairClient;
   settingsStore: AppSettingsStore;
   service: ConnectionService;
   // The tip page for Settings › Support Us; without one (a store build)
@@ -64,6 +81,10 @@ export type ConnectionScreenController = {
   requestExit(): boolean;
   // Focuses Settings → Ambient's album field.
   focusAmbientAlbum(): void;
+  // Shows the accounts again after one was removed.
+  refreshAccounts(message?: string): void;
+  // Opens Connection, empty, for a new account to be set up.
+  startNewAccount(): void;
   // Shows Settings again as it was left, unsaved changes included, after a
   // child screen (the ambient album picker).
   resumeAfterAlbumPicker(album: { id: string; name: string } | null): void;
@@ -88,6 +109,22 @@ export function mountConnectionScreen(
     ambient
   ];
 
+  const accounts = options.accounts;
+  let accountsSection: AccountsSection | null = null;
+
+  if (accounts) {
+    accountsSection = createAccountsSection(documentRef, () => accounts.list());
+    // Right after Connection on the rail.
+    sections.splice(1, 0, accountsSection);
+  } else {
+    // Without accounts the section isn't there at all, as Support Us in a
+    // store build.
+    ["settings-section-accounts", "settings-panel-accounts"].forEach((id) => {
+      const element = requireElement(documentRef, id);
+      element.parentNode?.removeChild(element);
+    });
+  }
+
   if (options.supportPage) {
     sections.push(createSupportSection(documentRef, options.supportPage));
   }
@@ -103,6 +140,33 @@ export function mountConnectionScreen(
     (all, section) => all.concat(section.dropdowns || []),
     []
   );
+  const pairButton = requireElement<HTMLButtonElement>(documentRef, "pair-with-phone");
+  const pairing: PhonePairing = createPhonePairing({
+    client: options.pairClient ?? createPairClient(),
+    deviceName: "Samsung TV",
+    documentRef,
+    onPaired(account) {
+      // An address typed without https:// takes the one Immich is known by.
+      if (!hasScheme(connection.readConnection().serverUrl) && account.serverUrl) {
+        connection.setServerUrl(account.serverUrl);
+      }
+
+      connection.setApiKey(account.apiKey);
+      updateDirtyStatus();
+      elements.settingsSaveButton.focus();
+      void connection.testConnection();
+      setSettingsStatus(
+        account.userName
+          ? `Paired as ${account.userName}. Choose Save to use this connection.`
+          : "Paired. Choose Save to use this connection."
+      );
+    },
+    onUnavailable(message) {
+      pairButton.focus();
+      connection.showStatus(message, "error");
+    },
+    panel: connection.panel
+  });
   let activeSection: SettingsSection = connection;
   let savedSnapshot = "";
   let dirtyStatusTimerId: number | null = null;
@@ -155,6 +219,7 @@ export function mountConnectionScreen(
 
   return {
     destroy() {
+      pairing.close();
       documentRef.removeEventListener("keydown", handleDocumentKeydown);
       stopDirtyStatusTimer();
     },
@@ -171,6 +236,7 @@ export function mountConnectionScreen(
     },
     hide() {
       stopDirtyStatusTimer();
+      pairing.close();
       connection.disableTextEntry();
       elements.root.hidden = true;
     },
@@ -188,6 +254,31 @@ export function mountConnectionScreen(
       updateDirtyStatus();
       startDirtyStatusTimer();
     },
+    refreshAccounts(message) {
+      if (accounts && accountsSection) {
+        // The account in use may have changed: show its connection.
+        hydrateForm();
+        savedSnapshot = readSettingsSnapshot();
+        updateDirtyStatus();
+        accountsSection.render(accounts.list());
+        accountsSection.firstControl().focus();
+        accountsSection.showStatus(message ?? "");
+      }
+    },
+    startNewAccount() {
+      pairing.close();
+      hydrateForm();
+      savedSnapshot = readSettingsSnapshot();
+      hideSettingsPanels();
+      activeSection = connection;
+      showSettingsSection(connection);
+      connection.disableTextEntry();
+      connection.showStatus(
+        "New account: enter its server address, then Pair with phone or an API key."
+      );
+      connection.firstControl().focus();
+      updateDirtyStatus();
+    },
     focusAmbientAlbum() {
       documentRef.getElementById("ambient-album")?.focus();
     },
@@ -195,6 +286,7 @@ export function mountConnectionScreen(
       elements.root.hidden = false;
       elements.backButton.hidden = !showOptions.allowBack;
       activeSection = connection;
+      pairing.close();
       hydrateForm();
       savedSnapshot = readSettingsSnapshot();
       hideSettingsPanels();
@@ -242,6 +334,8 @@ export function mountConnectionScreen(
       const settings = options.service.save(connection.readConnection());
       const appSettings = options.settingsStore.save(readFormAppSettings());
 
+      nameSavedAccount(settings);
+
       connection.showSavedConnection(settings);
       sections.forEach((section) => section.showAppSettings(appSettings));
       setSettingsStatus("Settings saved.", "success");
@@ -256,6 +350,54 @@ export function mountConnectionScreen(
 
       return false;
     }
+  }
+
+  // Settings › Accounts. Switching or adding leaves Settings' other changes
+  // behind, so it waits until they are saved or undone.
+  function handleAccountAction(action: string): void {
+    const target = documentRef.activeElement as HTMLElement | null;
+    const id = target?.getAttribute("data-account-id") ?? "";
+
+    if (action === "remove-account") {
+      if (target && accountsSection?.confirmRemove(target)) {
+        options.onRemoveAccount?.(id);
+      }
+
+      return;
+    }
+
+    if (action === "switch-account" && target?.getAttribute("data-active") === "true") {
+      accountsSection?.showStatus("This account is already in use.");
+      return;
+    }
+
+    if (hasUnsavedSettings()) {
+      accountsSection?.showStatus("Save or undo your other changes first.", "error");
+      return;
+    }
+
+    if (action === "add-account") {
+      options.onAddAccount?.();
+    } else {
+      options.onSwitchAccount?.(id);
+    }
+  }
+
+  // Names the account just saved after the Immich user it signs in as.
+  function nameSavedAccount(settings: ConnectionSettings): void {
+    if (!accounts) {
+      return;
+    }
+
+    options.service
+      .test(settings)
+      .then((result) => {
+        accounts.setName(result.userLabel);
+        accountsSection?.render(accounts.list());
+      })
+      .catch(() => {
+        // Unnamed until the next save; the server address stands in for it.
+      });
   }
 
   // The form's current choices, saved or not, over the saved settings.
@@ -278,6 +420,44 @@ export function mountConnectionScreen(
 
     if (action === "choose-ambient-album") {
       options.onChooseAmbientAlbum?.(ambient.current().album);
+      return;
+    }
+
+    if (action === "pair-with-phone") {
+      const serverUrl = normalizeServerUrl(connection.readConnection().serverUrl);
+
+      // Just the address will do, such as photos.example.com.
+      if (!serverUrl || /\s/.test(serverUrl)) {
+        connection.showStatus("Enter your Immich server address first, then pair.", "error");
+        return;
+      }
+
+      connection.disableTextEntry();
+      pairing.open(serverUrl);
+      return;
+    }
+
+    if (action === "cancel-pairing") {
+      pairing.close();
+      pairButton.focus();
+      return;
+    }
+
+    if (action === "restart-pairing") {
+      pairing.restart();
+      return;
+    }
+
+    if (action === "switch-account" || action === "add-account" || action === "remove-account") {
+      handleAccountAction(action);
+      return;
+    }
+
+    // Everything goes, unsaved changes included, so it needn't wait for them.
+    if (action === "reset-device") {
+      if (accountsSection?.confirmReset()) {
+        options.onResetDevice?.();
+      }
       return;
     }
 
@@ -336,6 +516,27 @@ export function mountConnectionScreen(
       event.preventDefault();
       openDropdown.handleKey(keyCode);
       updateDirtyStatus();
+      return;
+    }
+
+    // While pairing, Back cancels and the arrows move between its buttons.
+    if (pairing.isOpen()) {
+      if (keyCode === remoteKeys.back) {
+        event.preventDefault();
+        pairing.close();
+        pairButton.focus();
+      } else if (keyCode === remoteKeys.up || keyCode === remoteKeys.left) {
+        event.preventDefault();
+        pairing.focusByOffset(-1);
+      } else if (keyCode === remoteKeys.down || keyCode === remoteKeys.right) {
+        event.preventDefault();
+        pairing.focusByOffset(1);
+      } else if (keyCode === remoteKeys.enter) {
+        event.preventDefault();
+        suppressNextActionClick = true;
+        handleAction(activeElement ? activeElement.getAttribute("data-action") : null);
+      }
+
       return;
     }
 

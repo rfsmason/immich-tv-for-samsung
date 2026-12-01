@@ -8,6 +8,7 @@ Reported working on:
 
 - **Samsung Q950R** (QLED, 2019, Tizen 5.0): the development TV, where every release is tested.
 - **Samsung CU8000** (Crystal UHD, 2023, Tizen 8.0), reported by a contributor, who also builds and installs it from source with Tizen Studio ([issue #20](https://github.com/rfsmason/immich-tv-for-samsung/issues/20)).
+- **Samsung T5300** (32-inch, 2020, Tizen 5.5), **CU8000** (65-inch, 2023, updated to Tizen 9.0), **The Frame** (32-inch LS03C, 2023, Tizen 7.0) and **U8500F** (Crystal UHD, 2025, Tizen 9.0), reported by a contributor who installs on all four with Apps2Samsung. On the T5300, Apps2Samsung's progress can stop at about 23% although the install finishes: check the TV's Apps screen before trying again.
 - **Samsung S90F** (OLED, 2025), reported by a beta tester. On Samsung OLED TVs the TV's own burn-in screensaver can interrupt slideshows and ambient mode after about 2 minutes. **Fixed in 0.1.2 (beta 3):** turn on **Settings → Display → Keep OLED screensaver away** ([issue #15](https://github.com/rfsmason/immich-tv-for-samsung/issues/15)).
 
 If it works on your TV, or doesn't, please tell us with a [TV report](https://github.com/rfsmason/immich-tv-for-samsung/issues/new?template=tv-report.yml).
@@ -45,7 +46,7 @@ Developer Mode can stay on during normal use.
 
 ### Option A: Apps2Samsung (easiest)
 
-[Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) is a community installer for Samsung TVs. It isn't part of this project. On the first install for a TV it creates a signing certificate, which needs a Samsung account sign-in in a browser. The unsigned beta has been installed this way on the 2019 Q950R, with Apps2Samsung 3.1.0 on macOS.
+[Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) is a community installer for Samsung TVs. It isn't part of this project. On the first install for a TV it creates a signing certificate, which needs a Samsung account sign-in in a browser. The unsigned beta has been installed this way on the 2019 Q950R, with Apps2Samsung 3.1.0 on macOS, and on four more TVs with Apps2Samsung 3.3.1 on macOS. One certificate can cover several TVs: when you install on another TV, Apps2Samsung adds it to the certificate, which takes one more Samsung sign-in.
 
 Immich TV is listed in Apps2Samsung's [community catalogue](https://github.com/Apps2Samsung/tizen-community-packages), under Media. The catalogue copies each new GitHub release of this project, so it offers the same package as the Releases page.
 

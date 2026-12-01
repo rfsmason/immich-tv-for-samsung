@@ -1,4 +1,5 @@
 import type { AlbumService } from "../../app/album-service";
+import { keepVideoProportions } from "../video-fit";
 import type { AmbientAssetSource } from "../../app/ambient-sources";
 import type { AlbumAsset } from "../../domain/album";
 import type { AmbientSettings } from "../../domain/ambient";
@@ -65,6 +66,8 @@ export function mountAmbientScreen(options: AmbientScreenOptions): AmbientScreen
     requireElement<HTMLImageElement>(documentRef, "ambient-layer-b")
   ];
   const video = requireElement<HTMLVideoElement>(documentRef, "ambient-video");
+  // Samsung's video plane ignores object-fit (ADR 0026).
+  const stopVideoProportions = keepVideoProportions(video);
   const timers = createAmbientTimers();
   const playerTimers = createAmbientTimers();
   // Ambient mode shows photos, and videos only with the OLED keep-awake off
@@ -179,6 +182,7 @@ export function mountAmbientScreen(options: AmbientScreenOptions): AmbientScreen
   return {
     destroy() {
       stop();
+      stopVideoProportions();
       keyTarget.removeEventListener("keydown", handleKeydown as EventListener, true);
       keyTarget.removeEventListener("keyup", handleKeyup as EventListener, true);
       root.removeEventListener("click", handleClick);

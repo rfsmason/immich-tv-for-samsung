@@ -1,4 +1,5 @@
 import type { AlbumService } from "../../app/album-service";
+import { keepVideoProportions } from "../video-fit";
 import type { AlbumAsset } from "../../domain/album";
 import { readPlaybackButtonsHideMs, type AppSettings } from "../../domain/app-settings";
 import type { ViewingSource } from "../../domain/viewing-history";
@@ -327,6 +328,8 @@ export function createAssetViewer(options: AssetViewerOptions): AssetViewerContr
   listeners.forEach(([target, type, listener, capture]) =>
     target.addEventListener(type, listener, capture)
   );
+  // Samsung's video plane ignores object-fit (ADR 0026).
+  const stopVideoProportions = keepVideoProportions(elements.assetViewerVideo);
 
   return {
     clearSelection() {
@@ -346,6 +349,7 @@ export function createAssetViewer(options: AssetViewerOptions): AssetViewerContr
       controlsAutoHide.setPassive(false);
     },
     destroy() {
+      stopVideoProportions();
       context.seek.cancel();
       photosHold.set(false);
       mediaHold.set(false);

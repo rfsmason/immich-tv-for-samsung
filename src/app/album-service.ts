@@ -1,3 +1,4 @@
+import { removeAudioTracks } from "../utils/remove-audio-tracks";
 import { createImmichClient } from "../api/immich/client";
 import type { RequestTimeouts } from "../api/immich/http";
 import type {
@@ -72,9 +73,20 @@ export type AlbumService = {
   loadAssetPreviewUrl(asset: AlbumAsset): Promise<string | null>;
   loadAssetThumbnailUrl(asset: AlbumAsset): Promise<string | null>;
   loadAssetViewerStillUrl(asset: AlbumAsset): Promise<string | null>;
+  // A Live Photo's motion, downloaded whole into an object URL so it plays
+  // without waiting on the network; null for anything else, or a motion
+  // too large to hold (livePhotoMotionMaxBytes). Revoke it with
+  // revokeMotionUrl.
+  // `withAudio: false` removes the motion's audio tracks first, or gives
+  // null when the file can't be read for that (removeAudioTracks).
+  loadLivePhotoMotionUrl(
+    asset: AlbumAsset,
+    options?: { withAudio?: boolean }
+  ): Promise<string | null>;
   loadThumbnailUrl(album: Album): Promise<string | null>;
   loadSettings(): ConnectionSettings | null;
   revokeImageUrl(url: string): void;
+  revokeMotionUrl(url: string): void;
   revokeThumbnailUrl(url: string): void;
 };
 
@@ -239,6 +251,38 @@ export function createAlbumService(options: AlbumServiceOptions): AlbumService {
 
       return client.getAlbums();
     },
+    async loadLivePhotoMotionUrl(asset, motionOptions) {
+      if (asset.type !== "image" || !asset.livePhotoVideoId) {
+        return null;
+      }
+
+      const settings = requireSettings(options.store.load());
+      const client = createImmichClient({
+        fetchImpl: options.fetchImpl,
+        logger: options.logger,
+        timeouts: options.timeouts,
+        settings
+      });
+      const blob = await client.getAssetVideoBlob(asset.livePhotoVideoId);
+
+      if (blob.size > livePhotoMotionMaxBytes) {
+        return null;
+      }
+
+      if (motionOptions && motionOptions.withAudio === false) {
+        // Response.arrayBuffer reads a Blob on Chromium 63, which lacks
+        // Blob.arrayBuffer.
+        const silent = removeAudioTracks(await new Response(blob).arrayBuffer());
+
+        return silent
+          ? (options.urlFactory || URL).createObjectURL(
+              new Blob([silent], { type: blob.type || "video/quicktime" })
+            )
+          : null;
+      }
+
+      return (options.urlFactory || URL).createObjectURL(blob);
+    },
     loadAssetPlaybackUrl(asset) {
       const videoAssetId = readPlaybackVideoAssetId(asset);
 
@@ -335,11 +379,18 @@ export function createAlbumService(options: AlbumServiceOptions): AlbumService {
     revokeImageUrl(url) {
       (options.urlFactory || URL).revokeObjectURL(url);
     },
+    revokeMotionUrl(url) {
+      (options.urlFactory || URL).revokeObjectURL(url);
+    },
     revokeThumbnailUrl(url) {
       (options.urlFactory || URL).revokeObjectURL(url);
     }
   };
 }
+
+// Live Photo motion is a few seconds long, a few megabytes as iPhones record
+// it; anything far larger is streamed instead of held in memory.
+export const livePhotoMotionMaxBytes = 25 * 1024 * 1024;
 
 function readPlaybackVideoAssetId(asset: AlbumAsset): string | null {
   if (asset.type === "video") {

@@ -1,6 +1,7 @@
 import {
   ambientIdleOptions,
   ambientIntervalOptions,
+  ambientPanSpeedOptions,
   ambientOrderApplies,
   ambientSources,
   ambientStopOptions,
@@ -11,6 +12,7 @@ import {
 import {
   ambientSourceLabels,
   formatAmbientIdle,
+  formatAmbientPanSpeed,
   formatAmbientSeconds,
   formatAmbientStop
 } from "../../presentation/ambient-labels";
@@ -22,15 +24,16 @@ import { requireElement, type SettingsSection } from "./settings-section";
 // and stops, using the app's drop-downs and the On/Off pattern. The album
 // field shows only for the album source, and Order only where In order
 // applies. Start now and Choose an album are actions the Settings screen
-// routes (start-ambient, choose-ambient-album). Include videos is off and
-// locked while the OLED keep-awake is on (ADR 0023).
+// routes (start-ambient, choose-ambient-album). Include videos and Play Live
+// Photo motion are off and locked while the OLED keep-awake is on (ADR 0023).
 
 export type AmbientSection = SettingsSection & {
   // The section's current choices, saved or not.
   current(): AmbientSettings;
   // The album picked in the album picker.
   setAlbum(album: { id: string; name: string }): void;
-  // Unlocks Include videos, or turns it off and locks it.
+  // Unlocks Include videos and Play Live Photo motion, or turns them off and
+  // locks them.
   setVideosAllowed(allowed: boolean): void;
 };
 
@@ -39,21 +42,22 @@ export function createAmbientSection(documentRef: Document): AmbientSection {
   const albumButton = requireElement<HTMLButtonElement>(documentRef, "ambient-album");
   const orderField = requireElement(documentRef, "ambient-order-field");
   const includeVideos = requireElement<HTMLInputElement>(documentRef, "ambient-include-videos");
-  const includeVideosHint = requireElement(documentRef, "ambient-include-videos-hint");
-  const includeVideosHintText = includeVideosHint.textContent || "";
+  const livePhotoMotion = requireElement<HTMLInputElement>(
+    documentRef,
+    "ambient-live-photo-motion"
+  );
+  const livePhotoSound = requireElement<HTMLInputElement>(documentRef, "ambient-live-photo-sound");
+  const panPortraits = requireElement<HTMLInputElement>(documentRef, "ambient-pan-portraits");
+  const panHint = requireElement(documentRef, "ambient-pan-portraits-hint");
+  const panHintText = panHint.textContent || "";
+  const panSpeedField = requireElement(documentRef, "ambient-pan-speed-field");
+  const videoChoices = [
+    lockableChoice(includeVideos, requireElement(documentRef, "ambient-include-videos-hint")),
+    lockableChoice(livePhotoMotion, requireElement(documentRef, "ambient-live-photo-motion-hint"))
+  ];
   const showClock = requireElement<HTMLInputElement>(documentRef, "ambient-show-clock");
   const showDetails = requireElement<HTMLInputElement>(documentRef, "ambient-show-details");
   let album: AmbientSettings["album"] = null;
-  // The Include videos choice to bring back when it is unlocked.
-  let videosChoice: boolean | null = null;
-
-  // A pointer click can't tick it while it is locked; the Settings screen
-  // ignores Enter on it.
-  includeVideos.addEventListener("click", (event) => {
-    if (videosChoice !== null) {
-      event.preventDefault();
-    }
-  });
 
   const source = mountSettingsDropdown({
     control: requireElement<HTMLButtonElement>(documentRef, "ambient-source"),
@@ -85,6 +89,14 @@ export function createAmbientSection(documentRef: Document): AmbientSection {
       value: String(minutes)
     }))
   });
+  const panSpeed = mountSettingsDropdown({
+    control: requireElement<HTMLButtonElement>(documentRef, "ambient-pan-speed"),
+    name: "Pan speed",
+    options: ambientPanSpeedOptions.map((pixels) => ({
+      label: formatAmbientPanSpeed(pixels),
+      value: String(pixels)
+    }))
+  });
   const stop = mountSettingsDropdown({
     control: requireElement<HTMLButtonElement>(documentRef, "ambient-stop"),
     name: "Stop after",
@@ -106,22 +118,40 @@ export function createAmbientSection(documentRef: Document): AmbientSection {
     );
   }
 
-  function setVideosAllowed(allowed: boolean): void {
-    if (allowed === (videosChoice === null)) {
-      return;
+  // Pan portrait photos and Play Live Photo motion don't go together (a
+  // panning photo with motion playing over it): turning the motion on turns
+  // the pan off and locks it; turning the motion off unlocks the pan and,
+  // when the change is the viewer's, turns it on. Pan speed shows only while
+  // the pan can play.
+  function updatePan(motionChangedByViewer: boolean): void {
+    if (livePhotoMotion.checked) {
+      panPortraits.checked = false;
+      panPortraits.setAttribute("aria-disabled", "true");
+      panHint.textContent = "Off while Play Live Photo motion is on.";
+    } else {
+      if (panPortraits.getAttribute("aria-disabled") === "true" && motionChangedByViewer) {
+        panPortraits.checked = true;
+      }
+
+      panPortraits.removeAttribute("aria-disabled");
+      panHint.textContent = panHintText;
     }
 
-    if (allowed) {
-      includeVideos.checked = videosChoice === true;
-      videosChoice = null;
-      includeVideos.removeAttribute("aria-disabled");
-      includeVideosHint.textContent = includeVideosHintText;
-    } else {
-      videosChoice = includeVideos.checked;
-      includeVideos.checked = false;
-      includeVideos.setAttribute("aria-disabled", "true");
-      includeVideosHint.textContent = "Off while Keep OLED screensaver away is on, in Display.";
+    panSpeedField.hidden = !panPortraits.checked;
+  }
+
+  livePhotoMotion.addEventListener("change", () => updatePan(true));
+  panPortraits.addEventListener("change", () => updatePan(false));
+  // A pointer click can't tick it while it is locked.
+  panPortraits.addEventListener("click", (event) => {
+    if (panPortraits.getAttribute("aria-disabled") === "true") {
+      event.preventDefault();
     }
+  });
+
+  function setVideosAllowed(allowed: boolean): void {
+    videoChoices.forEach((choice) => choice.setAllowed(allowed));
+    updatePan(false);
   }
 
   function current(): AmbientSettings {
@@ -129,6 +159,10 @@ export function createAmbientSection(documentRef: Document): AmbientSection {
       album,
       includeVideos: includeVideos.checked,
       intervalSeconds: Number(interval.value()),
+      livePhotoMotion: livePhotoMotion.checked,
+      livePhotoSound: livePhotoSound.checked,
+      panPortraits: panPortraits.checked,
+      panSpeed: Number(panSpeed.value()),
       order: order.value(),
       showClock: showClock.checked,
       showDetails: showDetails.checked,
@@ -141,7 +175,7 @@ export function createAmbientSection(documentRef: Document): AmbientSection {
   return {
     button: requireElement<HTMLButtonElement>(documentRef, "settings-section-ambient"),
     current,
-    dropdowns: [source, order, interval, idle, stop],
+    dropdowns: [source, order, interval, idle, stop, panSpeed],
     firstControl: () => source.control,
     id: "ambient",
     panel: requireElement(documentRef, "settings-panel-ambient"),
@@ -162,11 +196,50 @@ export function createAmbientSection(documentRef: Document): AmbientSection {
       idle.setValue(String(ambient.startAfterIdleMinutes));
       stop.setValue(String(ambient.stopAfterHours));
       includeVideos.checked = ambient.includeVideos;
+      livePhotoMotion.checked = ambient.livePhotoMotion;
+      livePhotoSound.checked = ambient.livePhotoSound;
+      panPortraits.checked = ambient.panPortraits;
+      panSpeed.setValue(String(ambient.panSpeed));
       showClock.checked = ambient.showClock;
       showDetails.checked = ambient.showDetails;
       setVideosAllowed(!settings.oledKeepAwake);
       updateFields();
+      updatePan(false);
     },
     snapshot: current
+  };
+}
+
+// An On/Off choice that the OLED keep-awake turns off and locks, keeping the
+// choice to bring back when it is unlocked. A pointer click can't tick it
+// while it is locked; the Settings screen ignores Enter on it.
+function lockableChoice(input: HTMLInputElement, hint: HTMLElement) {
+  const hintText = hint.textContent || "";
+  let lockedChoice: boolean | null = null;
+
+  input.addEventListener("click", (event) => {
+    if (lockedChoice !== null) {
+      event.preventDefault();
+    }
+  });
+
+  return {
+    setAllowed(allowed: boolean): void {
+      if (allowed === (lockedChoice === null)) {
+        return;
+      }
+
+      if (allowed) {
+        input.checked = lockedChoice === true;
+        lockedChoice = null;
+        input.removeAttribute("aria-disabled");
+        hint.textContent = hintText;
+      } else {
+        lockedChoice = input.checked;
+        input.checked = false;
+        input.setAttribute("aria-disabled", "true");
+        hint.textContent = "Off while Keep OLED screensaver away is on, in Display.";
+      }
+    }
   };
 }

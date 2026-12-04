@@ -8,8 +8,12 @@ import { createPassiveViewing } from "../../platform/tizen/screensaver";
 import { byId, loadAppMarkup } from "../../test/app-markup";
 import {
   ambientBackoffStartMs,
+  ambientFadeGraceMs,
   ambientFadeMs,
   ambientMaxConsecutiveSkips,
+  ambientMotionEndMarginMs,
+  ambientMotionDownloadWaitMs,
+  ambientMotionStartWaitMs,
   ambientVideoCapMs
 } from "./ambient-player";
 import {
@@ -33,7 +37,14 @@ function asset(id: string, overrides: Partial<AlbumAsset> = {}): AlbumAsset {
 
 let screen: AmbientScreenController | null = null;
 
-function fixture(options: { failing?: (id: string) => boolean; noPassive?: boolean } = {}) {
+function fixture(
+  options: {
+    failing?: (id: string) => boolean;
+    // A Live Photo's downloaded motion URL, or null to stream it.
+    motion?: (id: string) => Promise<string | null>;
+    noPassive?: boolean;
+  } = {}
+) {
   let created = 0;
   let revoked = 0;
   const live = new Set<string>();
@@ -50,10 +61,14 @@ function fixture(options: { failing?: (id: string) => boolean; noPassive?: boole
       live.add(url);
       return url;
     }),
+    loadLivePhotoMotionUrl: vi.fn(async (item: AlbumAsset) =>
+      options.motion ? options.motion(item.id) : null
+    ),
     revokeImageUrl: vi.fn((url: string) => {
       revoked += 1;
       live.delete(url);
-    })
+    }),
+    revokeMotionUrl: vi.fn()
   };
   const onExit = vi.fn();
 
@@ -90,9 +105,26 @@ function fixture(options: { failing?: (id: string) => boolean; noPassive?: boole
       .map((id) => byId<HTMLImageElement>(id))
       .filter((image) => image.hasAttribute("data-visible"))
       .map((image) => (image.getAttribute("src") || "").split("#")[0]);
+  // The layer fading in on top, if any.
+  const incoming = () =>
+    ["ambient-layer-a", "ambient-layer-b"]
+      .map((id) => byId<HTMLImageElement>(id))
+      .filter((image) => image.hasAttribute("data-incoming"))
+      .map((image) => (image.getAttribute("src") || "").split("#")[0]);
+
+  // The browser reports the end of the fade in progress.
+  const endFade = async () => {
+    ["ambient-layer-a", "ambient-layer-b"]
+      .map((id) => byId<HTMLImageElement>(id))
+      .filter((image) => image.hasAttribute("data-incoming"))
+      .forEach((image) => image.dispatchEvent(new Event("transitionend")));
+    await flush();
+  };
 
   return {
     counts: () => ({ created, live: live.size, revoked }),
+    endFade,
+    incoming,
     onExit,
     // What the OLED keep-awake was asked for, in order.
     keepAwake: () => keepAwake.set.mock.calls.map(([active]) => active as boolean),
@@ -140,21 +172,70 @@ describe("ambient presentation", () => {
 
     expect(byId("ambient-screen").hidden).toBe(false);
     expect(f.visible()).toEqual(["blob:a0"]);
+    // The first picture fades in from black, then settles.
+    expect(f.incoming()).toEqual(["blob:a0"]);
     expect(f.service.loadAssetViewerStillUrl).toHaveBeenCalledWith(
       expect.objectContaining({ id: "a1" })
     );
+    await f.endFade();
+    expect(f.incoming()).toEqual([]);
 
     await vi.advanceTimersByTimeAsync(10000);
-    // Fading: the outgoing and incoming pictures, nothing else.
+    // Fading: the incoming picture fades in on top while the outgoing one
+    // stays fully shown beneath it, so black never shows through mid-fade.
     expect(f.shownSources()).toEqual(["blob:a0", "blob:a1"]);
-    expect(f.visible()).toEqual(["blob:a1"]);
+    expect(f.visible()).toEqual(["blob:a0", "blob:a1"]);
+    expect(f.incoming()).toEqual(["blob:a1"]);
     expect(f.counts().live).toBeLessThanOrEqual(3);
 
-    await vi.advanceTimersByTimeAsync(ambientFadeMs);
+    await f.endFade();
     // The outgoing picture is released as soon as the fade ends.
+    expect(f.visible()).toEqual(["blob:a1"]);
+    expect(f.incoming()).toEqual([]);
     expect(f.shownSources()).toEqual(["blob:a1"]);
     expect(f.service.revokeImageUrl).toHaveBeenCalledWith(expect.stringContaining("blob:a0"));
     expect(f.counts().live).toBeLessThanOrEqual(2);
+  });
+
+  it("keeps the outgoing picture until the browser reports the fade has ended", async () => {
+    const f = fixture();
+    await screen!.start({ quiet: false, settings: settings(), source: sequenceSource() });
+    await flush();
+    await f.endFade();
+
+    await vi.advanceTimersByTimeAsync(10000);
+    // On the TV a fade can start late: its nominal length passing is not
+    // enough to take the outgoing picture away.
+    await vi.advanceTimersByTimeAsync(ambientFadeMs);
+    expect(f.visible()).toEqual(["blob:a0", "blob:a1"]);
+    expect(f.incoming()).toEqual(["blob:a1"]);
+
+    // A fade that never reports its end still finishes, a little late.
+    await vi.advanceTimersByTimeAsync(ambientFadeGraceMs);
+    expect(f.visible()).toEqual(["blob:a1"]);
+    expect(f.incoming()).toEqual([]);
+  });
+
+  it("starts a fade only once the incoming picture has decoded", async () => {
+    const f = fixture();
+    let decoded: () => void = () => undefined;
+    await screen!.start({ quiet: false, settings: settings(), source: sequenceSource() });
+    await flush();
+    await f.endFade();
+    ["ambient-layer-a", "ambient-layer-b"].forEach((id) => {
+      byId<HTMLImageElement>(id).decode = () =>
+        new Promise<void>((resolve) => {
+          decoded = resolve;
+        });
+    });
+
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(f.incoming()).toEqual([]);
+    expect(f.visible()).toEqual(["blob:a0"]);
+
+    decoded();
+    await flush();
+    expect(f.incoming()).toEqual(["blob:a1"]);
   });
 
   it("shows the clock and details, and moves them on their timer", async () => {
@@ -204,9 +285,51 @@ describe("ambient presentation", () => {
     await vi.advanceTimersByTimeAsync(ambientVideoCapMs - 1);
     expect(f.visible()).toEqual(["blob:v"]);
     await vi.advanceTimersByTimeAsync(1);
+    // The next picture fades in over the video, paused on its last frame.
+    expect(f.incoming()).toEqual(["blob:a1"]);
+    expect(f.video.hidden).toBe(false);
+    expect(f.video.paused).toBe(true);
+    expect(f.video.getAttribute("src")).toBe("https://immich.example/v.mp4");
+    await f.endFade();
+    // Covered, the video is released.
     expect(f.visible()).toEqual(["blob:a1"]);
     expect(f.video.hidden).toBe(true);
     expect(f.video.getAttribute("src")).toBeNull();
+  });
+
+  it("keeps a video's poster in view until the video is showing frames", async () => {
+    const f = fixture();
+    let position = 0;
+    Object.defineProperty(f.video, "currentTime", {
+      configurable: true,
+      get: () => position,
+      set: (value: number) => {
+        position = value;
+      }
+    });
+    const source = sequenceSource((i) =>
+      i === 0 ? asset("v", { durationMs: 300000, type: "video" }) : asset(`a${i}`)
+    );
+    await screen!.start({ quiet: false, settings: settings({ includeVideos: true }), source });
+    await flush();
+
+    // Loading: the video is transparent over its poster.
+    expect(f.visible()).toEqual(["blob:v"]);
+    expect(f.video.hidden).toBe(false);
+    expect(f.video.hasAttribute("data-waiting")).toBe(true);
+    f.video.dispatchEvent(new Event("timeupdate"));
+    expect(f.video.hasAttribute("data-waiting")).toBe(true);
+
+    // Playing: it replaces the poster.
+    position = 0.04;
+    f.video.dispatchEvent(new Event("timeupdate"));
+    expect(f.video.hasAttribute("data-waiting")).toBe(false);
+
+    // Released once the next picture has faded in over it.
+    await vi.advanceTimersByTimeAsync(ambientVideoCapMs);
+    await f.endFade();
+    expect(f.video.hidden).toBe(true);
+    expect(f.video.hasAttribute("data-waiting")).toBe(false);
   });
 
   it("moves on when a video ends before the cap", async () => {
@@ -219,7 +342,10 @@ describe("ambient presentation", () => {
 
     f.video.dispatchEvent(new Event("ended"));
     await flush();
+    expect(f.incoming()).toEqual(["blob:a1"]);
+    await f.endFade();
     expect(f.visible()).toEqual(["blob:a1"]);
+    expect(f.video.hidden).toBe(true);
   });
 
   it("shows a Live Photo's still without playing its motion", async () => {
@@ -235,6 +361,304 @@ describe("ambient presentation", () => {
     expect(f.service.loadAssetPlaybackUrl).not.toHaveBeenCalled();
     expect(f.video.hidden).toBe(true);
   });
+
+  it("fades a first Live Photo in, plays its motion over it, and freezes on its last frame", async () => {
+    const f = fixture();
+    let position = 0;
+    Object.defineProperty(f.video, "currentTime", { configurable: true, get: () => position });
+    Object.defineProperty(f.video, "duration", { configurable: true, get: () => 3 });
+    await screen!.start({
+      quiet: false,
+      settings: settings({ livePhotoMotion: true, livePhotoSound: true }),
+      source: sequenceSource((i) => asset(`l${i}`, { livePhotoVideoId: `motion${i}` }))
+    });
+    await flush();
+
+    // The first picture fades in like any other, without waiting for its
+    // motion, which loads over it, transparent.
+    expect(f.visible()).toEqual(["blob:l0"]);
+    expect(f.incoming()).toEqual(["blob:l0"]);
+    expect(f.service.loadAssetPlaybackUrl).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "l0" })
+    );
+    expect(f.video.loop).toBe(false);
+    expect(f.video.style.opacity).toBe("0");
+
+    // Its first frame shows the motion at once, over the still.
+    await f.endFade();
+    position = 0.5;
+    f.video.dispatchEvent(new Event("timeupdate"));
+    await flush();
+    expect(f.video.style.opacity).toBe("1");
+    expect(f.visible()).toEqual(["blob:l0"]);
+    expect(f.incoming()).toEqual([]);
+
+    // Timed from its length, it freezes before its last frames, without
+    // waiting for another timeupdate, and stays on screen.
+    const pause = vi.mocked(f.video.pause);
+    pause.mockClear();
+    await vi.advanceTimersByTimeAsync(2500 - ambientMotionEndMarginMs - 1);
+    expect(pause).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(pause).toHaveBeenCalledTimes(1);
+    expect(f.video.style.opacity).toBe("1");
+    expect(f.video.hidden).toBe(false);
+    expect(f.video.getAttribute("src")).toBe("https://immich.example/l0.mp4");
+
+    // At the interval, the next picture fades in over the frozen frame, which
+    // is released once covered.
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(f.incoming()).toEqual(["blob:l1"]);
+    expect(f.video.hidden).toBe(false);
+    await f.endFade();
+    // Then the next Live Photo's motion loads over its still.
+    expect(f.visible()).toEqual(["blob:l1"]);
+    expect(f.video.getAttribute("src")).toBe("https://immich.example/l1.mp4");
+    expect(f.video.style.opacity).toBe("0");
+  });
+
+  it("cuts from the picture on screen straight to the next Live Photo's motion", async () => {
+    const f = fixture();
+    let position = 0;
+    Object.defineProperty(f.video, "currentTime", { configurable: true, get: () => position });
+    Object.defineProperty(f.video, "duration", { configurable: true, get: () => 3 });
+    await screen!.start({
+      quiet: false,
+      settings: settings({ livePhotoMotion: true, livePhotoSound: true }),
+      source: sequenceSource((i) =>
+        i === 1 ? asset("l1", { livePhotoVideoId: "motion1" }) : asset(`a${i}`)
+      )
+    });
+    await flush();
+    await f.endFade();
+
+    await vi.advanceTimersByTimeAsync(10000);
+    // The motion loads over the photo on screen; nothing fades.
+    expect(f.visible()).toEqual(["blob:a0"]);
+    expect(f.incoming()).toEqual([]);
+    expect(f.video.getAttribute("src")).toBe("https://immich.example/l1.mp4");
+
+    position = 0.04;
+    f.video.dispatchEvent(new Event("timeupdate"));
+    await flush();
+    expect(f.video.style.opacity).toBe("1");
+    expect(f.visible()).toEqual(["blob:l1"]);
+    expect(f.incoming()).toEqual([]);
+  });
+
+  it("fades the still in as usual when the motion doesn't start in time", async () => {
+    const f = fixture();
+    await screen!.start({
+      quiet: false,
+      settings: settings({ livePhotoMotion: true, livePhotoSound: true }),
+      source: sequenceSource((i) =>
+        i === 1 ? asset("l1", { livePhotoVideoId: "motion1" }) : asset(`a${i}`)
+      )
+    });
+    await flush();
+    await f.endFade();
+
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(f.visible()).toEqual(["blob:a0"]);
+
+    await vi.advanceTimersByTimeAsync(ambientMotionStartWaitMs);
+    expect(f.incoming()).toEqual(["blob:l1"]);
+    expect(f.video.hidden).toBe(true);
+  });
+
+  it("mutes a Live Photo again once the TV has started it", async () => {
+    const f = fixture({ motion: async (id) => `blob:motion-${id}` });
+    await screen!.start({
+      quiet: false,
+      settings: settings({ livePhotoMotion: true }),
+      source: sequenceSource((i) => asset(`l${i}`, { livePhotoVideoId: `motion${i}` }))
+    });
+    await flush();
+
+    // The TV's player sets its own volume as it starts.
+    f.video.muted = false;
+    f.video.volume = 1;
+    f.video.dispatchEvent(new Event("playing"));
+    expect(f.video.muted).toBe(true);
+    expect(f.video.volume).toBe(0);
+  });
+
+  it("plays a Live Photo's motion from memory, downloaded ahead", async () => {
+    const f = fixture({ motion: async (id) => `blob:motion-${id}` });
+    Object.defineProperty(f.video, "currentTime", { configurable: true, get: () => 0.1 });
+    await screen!.start({
+      quiet: false,
+      settings: settings({ livePhotoMotion: true }),
+      source: sequenceSource((i) => asset(`l${i}`, { livePhotoVideoId: `motion${i}` }))
+    });
+    await flush();
+
+    expect(f.video.getAttribute("src")).toBe("blob:motion-l0");
+    f.video.dispatchEvent(new Event("timeupdate"));
+    await flush();
+    // The next Live Photo's motion is downloaded while this one shows.
+    expect(f.service.loadLivePhotoMotionUrl).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "l1" }),
+      expect.anything()
+    );
+  });
+
+  it("releases a downloaded motion once its Live Photo has gone", async () => {
+    const f = fixture({ motion: async (id) => `blob:motion-${id}` });
+    Object.defineProperty(f.video, "currentTime", { configurable: true, get: () => 0.1 });
+    await screen!.start({
+      quiet: false,
+      settings: settings({ livePhotoMotion: true }),
+      source: sequenceSource((i) => asset(`l${i}`, { livePhotoVideoId: `motion${i}` }))
+    });
+    await flush();
+    f.video.dispatchEvent(new Event("timeupdate"));
+    await flush();
+    f.video.dispatchEvent(new Event("ended"));
+    await flush();
+
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(f.service.revokeMotionUrl).not.toHaveBeenCalledWith("blob:motion-l0");
+    await f.endFade();
+    expect(f.service.revokeMotionUrl).toHaveBeenCalledWith("blob:motion-l0");
+
+    screen!.stop();
+    expect(f.service.revokeMotionUrl).toHaveBeenCalledWith("blob:motion-l1");
+  });
+
+  it("streams a motion the TV won't play from memory", async () => {
+    const f = fixture({ motion: async (id) => `blob:motion-${id}` });
+    f.video.play = vi.fn(async () => {
+      if ((f.video.getAttribute("src") || "").indexOf("blob:") === 0) {
+        throw new DOMException("Unsupported source.", "NotSupportedError");
+      }
+    });
+    await screen!.start({
+      quiet: false,
+      settings: settings({ livePhotoMotion: true, livePhotoSound: true }),
+      source: sequenceSource((i) => asset(`l${i}`, { livePhotoVideoId: `motion${i}` }))
+    });
+    await flush();
+
+    expect(f.video.getAttribute("src")).toBe("https://immich.example/l0.mp4");
+    expect(f.video.hidden).toBe(false);
+  });
+
+  it("streams a motion whose download is slow, without losing the cut", async () => {
+    const f = fixture({ motion: () => new Promise<string | null>(() => undefined) });
+    await screen!.start({
+      quiet: false,
+      settings: settings({ livePhotoMotion: true, livePhotoSound: true }),
+      source: sequenceSource((i) =>
+        i === 1 ? asset("l1", { livePhotoVideoId: "motion1" }) : asset(`a${i}`)
+      )
+    });
+    await flush();
+    await f.endFade();
+
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(f.video.getAttribute("src")).toBeNull();
+
+    await vi.advanceTimersByTimeAsync(ambientMotionDownloadWaitMs);
+    expect(f.video.getAttribute("src")).toBe("https://immich.example/l1.mp4");
+    // Still waiting behind the picture on screen, not on black.
+    expect(f.visible()).toEqual(["blob:a0"]);
+  });
+
+  it("plays muted motion from a copy without its audio, never streamed", async () => {
+    const f = fixture({ motion: async (id) => `blob:silent-${id}` });
+    await screen!.start({
+      quiet: false,
+      settings: settings({ livePhotoMotion: true }),
+      source: sequenceSource((i) => asset(`l${i}`, { livePhotoVideoId: `motion${i}` }))
+    });
+    await flush();
+
+    expect(f.service.loadLivePhotoMotionUrl).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "l0" }),
+      { withAudio: false }
+    );
+    expect(f.video.getAttribute("src")).toBe("blob:silent-l0");
+    expect(f.service.loadAssetPlaybackUrl).not.toHaveBeenCalled();
+  });
+
+  it("leaves a muted Live Photo still when its silent copy can't be had", async () => {
+    const f = fixture({ motion: async () => null });
+    await screen!.start({
+      quiet: false,
+      settings: settings({ livePhotoMotion: true }),
+      source: sequenceSource((i) =>
+        i === 1 ? asset("l1", { livePhotoVideoId: "motion1" }) : asset(`a${i}`)
+      )
+    });
+    await flush();
+    await f.endFade();
+
+    await vi.advanceTimersByTimeAsync(10000 + ambientMotionStartWaitMs);
+    await f.endFade();
+    expect(f.visible()).toEqual(["blob:l1"]);
+    expect(f.video.getAttribute("src")).toBeNull();
+    expect(f.service.loadAssetPlaybackUrl).not.toHaveBeenCalled();
+  });
+
+  it("starts muted motion over its still once its silent copy arrives", async () => {
+    const arrive: Record<string, (url: string) => void> = {};
+    const f = fixture({
+      motion: (id) =>
+        new Promise<string | null>((resolve) => {
+          arrive[id] = resolve;
+        })
+    });
+    await screen!.start({
+      quiet: false,
+      settings: settings({ livePhotoMotion: true }),
+      source: sequenceSource((i) => asset(`l${i}`, { livePhotoVideoId: `motion${i}` }))
+    });
+    await flush();
+    expect(f.video.getAttribute("src")).toBeNull();
+
+    arrive["l0"]!("blob:silent-l0");
+    await flush();
+    expect(f.video.getAttribute("src")).toBe("blob:silent-l0");
+  });
+
+  it("plays a Live Photo's sound when Play Live Photo sound is on", async () => {
+    const f = fixture();
+    await screen!.start({
+      quiet: false,
+      settings: settings({ livePhotoMotion: true, livePhotoSound: true }),
+      source: sequenceSource((i) => asset(`l${i}`, { livePhotoVideoId: `motion${i}` }))
+    });
+    await flush();
+
+    expect(f.video.muted).toBe(false);
+    expect(f.video.volume).toBe(1);
+    f.video.dispatchEvent(new Event("playing"));
+    expect(f.video.muted).toBe(false);
+  });
+
+  it("freezes on the last frame when the motion ends, without moving on", async () => {
+    const f = fixture();
+    let position = 0;
+    Object.defineProperty(f.video, "currentTime", { configurable: true, get: () => position });
+    await screen!.start({
+      quiet: false,
+      settings: settings({ livePhotoMotion: true, livePhotoSound: true }),
+      source: sequenceSource((i) => asset(`l${i}`, { livePhotoVideoId: `motion${i}` }))
+    });
+    await flush();
+    await f.endFade();
+    position = 0.1;
+    f.video.dispatchEvent(new Event("timeupdate"));
+    await flush();
+
+    f.video.dispatchEvent(new Event("ended"));
+    await flush();
+    expect(f.video.style.opacity).toBe("1");
+    expect(f.video.hidden).toBe(false);
+    expect(f.visible()).toEqual(["blob:l0"]);
+    expect(f.incoming()).toEqual([]);
+  });
 });
 
 describe("ambient errors", () => {
@@ -242,7 +666,8 @@ describe("ambient errors", () => {
     const f = fixture({ failing: (id) => id === "a1" });
     await screen!.start({ quiet: false, settings: settings(), source: sequenceSource() });
     await flush();
-    await vi.advanceTimersByTimeAsync(10000 + ambientFadeMs);
+    await vi.advanceTimersByTimeAsync(10000);
+    await f.endFade();
 
     expect(f.visible()).toEqual(["blob:a2"]);
     expect(byId("ambient-message").hidden).toBe(true);

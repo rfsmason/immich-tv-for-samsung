@@ -51,3 +51,7 @@ The viewer's bottom-right controls gain **Faces** (between Slideshow and Back) f
 - **The progress bar is a slider while a video shows** (not a Live Photo): Up from Play, the top button, reaches it, and Up or Down returns to Play. Left/Right on it skip 10 s, growing to 30 s and 60 s steps when held; OK plays or pauses; Back keeps its meaning. Left/Right on the picture or the buttons still move between items. See `src/screens/collection/viewer-seek.ts` and [ADR 0020](0020-viewing-and-accessibility.md).
 - **The target shows at once and the seek is committed once per burst** (on release, or after 300 ms without a key). The bounded previous/current/next window is unchanged.
 - **The Play toggle and suspension moved** from `asset-viewer.ts` into `viewer-playback.ts` (a pure move), so the viewer stays at 886 lines with seeking and slideshow videos added.
+
+## Update: crossfade between photos (ADR 0024)
+
+- **The viewer fades from one photo to the next** through `src/screens/collection/viewer-still-fade.ts`, with a second, outgoing image layer under the viewer image. The bounded previous/current/next window is unchanged: the outgoing still is the asset just left, which the window still holds.

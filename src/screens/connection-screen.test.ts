@@ -241,6 +241,9 @@ describe("Settings remote navigation and actions", () => {
     pressKey(remoteKeys.right);
     pressKey(remoteKeys.enter); // High contrast on.
     for (let step = 0; step < 6; step += 1) pressKey(remoteKeys.down);
+    expect(document.activeElement).toBe(byId("show-viewer-blurred-background"));
+    pressKey(remoteKeys.enter); // Blurred background off.
+    pressKey(remoteKeys.down);
     // Arriving only focuses the interval; OK opens its list on the current value.
     expect(document.activeElement).toBe(byId("slideshow-interval"));
     pressKey(remoteKeys.enter);
@@ -255,7 +258,11 @@ describe("Settings remote navigation and actions", () => {
 
     expect(service.save).toHaveBeenCalledWith(savedSettings);
     expect(settingsStore.save).toHaveBeenCalledWith(
-      expect.objectContaining({ highContrast: true, slideshowIntervalSeconds: 12 })
+      expect.objectContaining({
+        highContrast: true,
+        showViewerBlurredBackground: false,
+        slideshowIntervalSeconds: 12
+      })
     );
     expect(byId("settings-summary").textContent).toBe("Settings saved.");
     expect(onSaved).not.toHaveBeenCalled();
@@ -342,7 +349,7 @@ describe("Settings remote navigation and actions", () => {
     controller!.show({ allowBack: true });
     pressKey(remoteKeys.down);
     pressKey(remoteKeys.right);
-    for (let step = 0; step < 7; step += 1) pressKey(remoteKeys.down);
+    for (let step = 0; step < 8; step += 1) pressKey(remoteKeys.down);
     expect(document.activeElement).toBe(byId("playback-buttons-hide"));
     expect(byId("playback-buttons-hide").textContent).toContain("After 5 seconds");
 
@@ -366,7 +373,7 @@ describe("Settings remote navigation and actions", () => {
     controller!.show({ allowBack: true });
     pressKey(remoteKeys.down);
     pressKey(remoteKeys.right);
-    for (let step = 0; step < 6; step += 1) pressKey(remoteKeys.down);
+    for (let step = 0; step < 7; step += 1) pressKey(remoteKeys.down);
     expect(document.activeElement).toBe(interval());
     expect(list()).toBeNull();
 
@@ -396,7 +403,7 @@ describe("Settings remote navigation and actions", () => {
     expect(list()).toBeNull();
     expect(document.activeElement).toBe(interval());
     pressKey(remoteKeys.up);
-    expect(document.activeElement).toBe(byId("show-viewer-exif"));
+    expect(document.activeElement).toBe(byId("show-viewer-blurred-background"));
 
     // Coming back does not open it; choose 20 seconds and save.
     pressKey(remoteKeys.down);

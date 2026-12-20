@@ -43,6 +43,9 @@ export type AppSettings = {
   showViewerDate: boolean;
   showViewerExif: boolean;
   showViewerTime: boolean;
+  // A blurred, enlarged copy of the photo fills the bars beside a photo that
+  // does not match the screen's shape, such as a standing photo (ADR 0024).
+  showViewerBlurredBackground: boolean;
   slideshowIntervalSeconds: number;
   sortOrders: SavedSortOrders;
   // The user says they have tipped (Settings › Support Us, ADR 0021). It is
@@ -64,6 +67,7 @@ export const defaultAppSettings: AppSettings = {
   showViewerDate: true,
   showViewerExif: true,
   showViewerTime: true,
+  showViewerBlurredBackground: true,
   slideshowIntervalSeconds: defaultSlideshowIntervalSeconds,
   sortOrders: normalizeSavedSortOrders(null),
   supporter: false
@@ -82,6 +86,7 @@ export function normalizeAppSettings(settings: Partial<AppSettings> | null): App
     showViewerDate: settings?.showViewerDate !== false,
     showViewerExif: settings?.showViewerExif !== false,
     showViewerTime: settings?.showViewerTime !== false,
+    showViewerBlurredBackground: settings?.showViewerBlurredBackground !== false,
     slideshowIntervalSeconds: normalizeSlideshowIntervalSeconds(settings?.slideshowIntervalSeconds),
     sortOrders: normalizeSavedSortOrders(settings?.sortOrders),
     supporter: settings?.supporter === true

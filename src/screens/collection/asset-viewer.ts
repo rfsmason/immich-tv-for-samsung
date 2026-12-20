@@ -20,7 +20,7 @@ import {
   revokeAllAssetViewerImages,
   shouldAutoplayViewerVideo
 } from "../asset-viewer-window";
-import { clearStill, showStill } from "../media-elements";
+import { createViewerStillFade, type ViewerStillFade } from "./viewer-still-fade";
 import { isViewerPlayableAsset, readAssetTypeLabel } from "./asset-presentation";
 import {
   createAssetViewerPlaybackState,
@@ -106,6 +106,7 @@ type ViewerContext = AssetViewerOptions &
   SlideshowContext &
   ViewerMediaContext & {
     faces: ViewerFaces;
+    stillFade: ViewerStillFade;
     isOpen(): boolean;
     seek: ViewerSeek;
     // Re-reads whether anything is passively playing and tells the TV.
@@ -132,6 +133,12 @@ export function createAssetViewer(options: AssetViewerOptions): AssetViewerContr
     }
   });
   const context: ViewerContext = {
+    stillFade: createViewerStillFade(elements.assetViewerImage, elements.assetViewerImageOutgoing, {
+      backdrops: {
+        image: elements.assetViewerBackdrop,
+        outgoing: elements.assetViewerBackdropOutgoing
+      }
+    }),
     ...options,
     faces: createViewerFaces({
       currentAsset: () => (collection.isOpen() ? state.selectedAsset?.asset || null : null),
@@ -350,6 +357,7 @@ export function createAssetViewer(options: AssetViewerOptions): AssetViewerContr
       photosHold.set(false);
       mediaHold.set(false);
       controlsAutoHide.destroy();
+      context.stillFade.destroy();
       listeners.forEach(([target, type, listener, capture]) =>
         target.removeEventListener(type, listener, capture)
       );
@@ -640,7 +648,13 @@ function renderAssetViewer(context: ViewerContext, index: number): void {
     state.recordedAssetId = asset.id;
     context.onAssetViewed?.(asset, source);
   }
-  renderViewerMetadata(elements, asset, context.settingsStore.load());
+  const settings = context.settingsStore.load();
+
+  elements.assetPlaceholder.setAttribute(
+    "data-blurred-background",
+    settings.showViewerBlurredBackground ? "on" : "off"
+  );
+  renderViewerMetadata(elements, asset, settings);
   renderViewerPlayControl(elements, asset, asset.type === "video");
   elements.assetPlaceholderSummary.textContent = formatViewerPositionLabel(
     index,
@@ -652,7 +666,7 @@ function renderAssetViewer(context: ViewerContext, index: number): void {
   context.faces.sync();
 
   if (asset.type !== "image") {
-    clearStill(elements.assetViewerImage);
+    context.stillFade.clear();
     if (asset.type === "video") {
       const videoPosterUrl = state.viewerImages.imageUrls[asset.id];
 
@@ -684,10 +698,17 @@ function renderAssetViewer(context: ViewerContext, index: number): void {
     return;
   }
 
-  clearStill(elements.assetViewerImage);
   elements.assetViewerVideo.hidden = true;
   elements.assetViewerVideo.removeAttribute("src");
   hideViewerPlayer(elements);
+
+  // While the next photo loads, the one just left stays up, so the crossfade
+  // runs from it instead of from a blank screen and a spinner.
+  if (context.stillFade.hasPicture()) {
+    return;
+  }
+
+  context.stillFade.clear();
   showViewerLoading(elements);
 }
 
@@ -843,7 +864,7 @@ function renderViewerImage(
   if (asset.type === "video") {
     showIdleVideoPlayer(elements);
   }
-  showStill(elements.assetViewerImage, asset, url);
+  context.stillFade.show(asset, url);
   elements.assetViewerPlaceholder.hidden = true;
   renderViewerPlayControl(elements, asset, true);
   autoplayViewerVideoIfEnabled(context, asset);
@@ -870,7 +891,7 @@ function renderViewerImageFailure(context: ViewerContext, asset: AlbumAsset, ind
     return;
   }
 
-  clearStill(elements.assetViewerImage);
+  context.stillFade.clear();
   renderViewerPlayControl(elements, asset, false);
   showViewerMessage(
     elements,
@@ -888,7 +909,7 @@ function resetViewerImages(context: ViewerContext): void {
   state.viewerImages = createAssetViewerImageState();
   state.viewerPlayFocusPending = false;
   context.faces.reset();
-  clearStill(elements.assetViewerImage);
+  context.stillFade.clear();
   elements.assetViewerImage.removeAttribute("data-asset-id");
   resetViewerPlayback(elements, state);
   elements.assetViewerPlaceholder.hidden = false;

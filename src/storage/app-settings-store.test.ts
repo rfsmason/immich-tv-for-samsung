@@ -44,6 +44,7 @@ describe("app settings store", () => {
       showViewerDate: true,
       showViewerExif: true,
       showViewerTime: true,
+      showViewerBlurredBackground: true,
       slideshowIntervalSeconds: 8,
       sortOrders: {
         favorites: "newest-first",
@@ -91,6 +92,7 @@ describe("app settings store", () => {
       showViewerDate: false,
       showViewerExif: true,
       showViewerTime: false,
+      showViewerBlurredBackground: false,
       slideshowIntervalSeconds: 12,
       sortOrders: { ...defaultAppSettings.sortOrders, photos: "oldest-first" as const },
       supporter: true
@@ -101,6 +103,22 @@ describe("app settings store", () => {
     expect(JSON.parse(storage.values["immich-tv.app-settings"]!).schemaVersion).toBe(
       appSettingsSchemaVersion
     );
+  });
+
+  it("shows the blurred background unless it was turned off", () => {
+    const load = (showViewerBlurredBackground?: unknown) =>
+      createLocalAppSettingsStore(
+        createMemoryStorage({
+          "immich-tv.app-settings": JSON.stringify({
+            schemaVersion: appSettingsSchemaVersion,
+            showViewerBlurredBackground
+          })
+        })
+      ).load().showViewerBlurredBackground;
+
+    expect(load()).toBe(true);
+    expect(load(false)).toBe(false);
+    expect(load("no")).toBe(true);
   });
 
   it("reads a version 6 file without the album sort as Newest photos", () => {
@@ -138,6 +156,7 @@ describe("app settings store", () => {
       showViewerDate: true,
       showViewerExif: true,
       showViewerTime: true,
+      showViewerBlurredBackground: true,
       slideshowIntervalSeconds: 8,
       sortOrders: {
         favorites: "newest-first",

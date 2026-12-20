@@ -2,6 +2,7 @@ import type { AlbumService } from "../../app/album-service";
 import type { AlbumAsset } from "../../domain/album";
 import { clearStill, releaseVideo } from "../media-elements";
 import { isLivePhotoAsset, isViewerPlayableAsset } from "./asset-presentation";
+import { syncViewerBackdrop } from "./viewer-backdrop";
 import type { ViewerCollection, ViewerElements, ViewerState } from "./viewer-types";
 
 // Video and Live Photo playback for the shared viewer: the single <video>
@@ -279,6 +280,7 @@ export async function playViewerVideoElement(
   if (asset.type === "video") {
     showViewerPlayer(elements, "Loading");
     clearStill(elements.assetViewerImage);
+    syncViewerBackdrop(elements.assetViewerImage, elements.assetViewerBackdrop);
   } else {
     hideViewerPlayer(elements);
   }
@@ -563,6 +565,7 @@ export function suspendViewerPlayback(context: ViewerMediaContext): void {
     if (stillUrl) {
       elements.assetViewerImage.src = stillUrl;
       elements.assetViewerImage.hidden = false;
+      syncViewerBackdrop(elements.assetViewerImage, elements.assetViewerBackdrop);
       elements.assetViewerPlaceholder.hidden = true;
       if (asset.type === "video") {
         showIdleVideoPlayer(elements);

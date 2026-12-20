@@ -17,8 +17,8 @@ const playbackButtonsHideChoices = playbackButtonsHideOptions.map((option) => ({
 }));
 
 // Settings > Display: high contrast, video autoplay, the OLED keep-awake
-// (ADR 0023), viewer overlays, the slideshow interval and when the playback
-// buttons fade.
+// (ADR 0023), viewer overlays, the blurred background behind standing photos
+// (ADR 0024), the slideshow interval and when the playback buttons fade.
 export function createDisplaySection(
   documentRef: Document,
   options: { onOledKeepAwakeChange?(on: boolean): void } = {}
@@ -32,6 +32,10 @@ export function createDisplaySection(
   const showViewerDateInput = requireElement<HTMLInputElement>(documentRef, "show-viewer-date");
   const showViewerExifInput = requireElement<HTMLInputElement>(documentRef, "show-viewer-exif");
   const showViewerTimeInput = requireElement<HTMLInputElement>(documentRef, "show-viewer-time");
+  const showViewerBlurredBackgroundInput = requireElement<HTMLInputElement>(
+    documentRef,
+    "show-viewer-blurred-background"
+  );
   const slideshowInterval = mountSettingsDropdown({
     control: requireElement<HTMLButtonElement>(documentRef, "slideshow-interval"),
     name: "Slideshow interval",
@@ -64,6 +68,7 @@ export function createDisplaySection(
         showViewerDate: showViewerDateInput.checked,
         showViewerExif: showViewerExifInput.checked,
         showViewerTime: showViewerTimeInput.checked,
+        showViewerBlurredBackground: showViewerBlurredBackgroundInput.checked,
         slideshowIntervalSeconds: Number(slideshowInterval.value())
       };
     },
@@ -74,6 +79,7 @@ export function createDisplaySection(
       showViewerDateInput.checked = settings.showViewerDate;
       showViewerExifInput.checked = settings.showViewerExif;
       showViewerTimeInput.checked = settings.showViewerTime;
+      showViewerBlurredBackgroundInput.checked = settings.showViewerBlurredBackground;
       slideshowInterval.setValue(String(settings.slideshowIntervalSeconds));
       playbackButtonsHide.setValue(String(settings.playbackButtonsHide));
     },
@@ -85,6 +91,7 @@ export function createDisplaySection(
         showViewerDate: showViewerDateInput.checked,
         showViewerExif: showViewerExifInput.checked,
         showViewerTime: showViewerTimeInput.checked,
+        showViewerBlurredBackground: showViewerBlurredBackgroundInput.checked,
         playbackButtonsHide: playbackButtonsHide.value(),
         slideshowIntervalSeconds: slideshowInterval.value()
       };

@@ -1,38 +1,65 @@
+/* Google Sans, Immich's own typeface (SIL OFL 1.1, assets/fonts/OFL.txt),
+   bundled as small Latin-only WOFF2 files (assets/CREDITS.md). */
+@font-face {
+  font-family: "Google Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../assets/fonts/GoogleSans-400.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Google Sans";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("../assets/fonts/GoogleSans-500.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Google Sans";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../assets/fonts/GoogleSans-700.woff2") format("woff2");
+}
+
 :root {
   --immich-primary: #4251b0;
   --immich-primary-soft: rgba(66, 81, 176, 0.28);
   /* Immich's dark-theme primary: the brand colour for text on the dark,
      pictured background, where the primary itself is too dark to read. */
-  --immich-primary-on-dark: #adcbfa;
+  --immich-primary-on-dark: #accbfa;
   --immich-blue: #1e83f7;
   --immich-green: #18c249;
   --immich-pink: #ed79b5;
   --immich-red: #fa2921;
   --immich-yellow: #ffb400;
-  --surface: #171923;
-  --surface-raised: #202434;
-  /* All text is the light brand blue; muted text is the same blue, fainter. */
-  --text-primary: var(--immich-primary-on-dark);
-  --text-muted: rgba(173, 203, 250, 0.8);
+  --surface: #0a0a0a;
+  --surface-raised: #212121;
+  /* Text follows Immich's dark theme: near-white, with neutral greys for
+     supporting text. The light brand blue marks only the current item. */
+  --text-primary: #e5e7eb;
+  --text-muted: #a8a8ad;
   /* The theme's other colours, named by role. High contrast
      (ADR 0020) overrides these tokens only. */
 
   /* Text: the light brand blue at a few strengths, white on accent fills, and
      dark text on light (focused) controls. */
-  --text-on-light: #11131f;
+  --text-on-light: #0b1d3d;
   --text-brand: var(--immich-primary-on-dark);
   --text-strong: #ffffff;
-  --text-emphasis: rgba(173, 203, 250, 0.92);
-  --text-label: rgba(173, 203, 250, 0.86);
-  --text-badge: rgba(173, 203, 250, 0.82);
-  --text-secondary: rgba(173, 203, 250, 0.78);
-  --text-faint: rgba(173, 203, 250, 0.72);
-  --text-status: rgba(173, 203, 250, 0.7);
-  --text-hint: rgba(173, 203, 250, 0.68);
-  --text-timeline: rgba(173, 203, 250, 0.66);
-  --text-detail: rgba(173, 203, 250, 0.6);
-  --text-support: rgba(173, 203, 250, 0.58);
-  --text-placeholder: rgba(173, 203, 250, 0.46);
+  --text-emphasis: #e5e7eb;
+  --text-label: #e5e7eb;
+  --text-badge: #e5e7eb;
+  --text-secondary: #a8a8ad;
+  --text-faint: #9a9aa0;
+  --text-status: #a8a8ad;
+  --text-hint: #909096;
+  --text-timeline: #909096;
+  --text-detail: #909096;
+  --text-support: #909096;
+  --text-placeholder: #6e6e74;
 
   /* Status messages; each keeps its words, so colour is never the only cue. */
   --status-error: var(--immich-red);
@@ -42,52 +69,52 @@
 
   /* Surfaces: the app background and its wash over the picture, panels,
      dialogs, drop-down lists and the viewer's backdrop. */
-  --app-background: #151824;
-  --app-wash-start: rgba(17, 19, 31, 0.78);
-  --app-wash-end: rgba(17, 19, 31, 0.7);
-  --panel-fill: rgba(17, 19, 31, 0.68);
-  --panel-border: rgba(255, 255, 255, 0.16);
-  --dialog-scrim: rgba(8, 10, 18, 0.78);
+  --app-background: #0a0a0a;
+  --app-wash-start: #0a0a0a;
+  --app-wash-end: #0a0a0a;
+  --panel-fill: #171717;
+  --panel-border: rgba(255, 255, 255, 0.06);
+  --dialog-scrim: rgba(0, 0, 0, 0.72);
   --dialog-fill: var(--surface-raised);
-  --dropdown-fill: #1b1f33;
-  --viewer-backdrop: #050711;
+  --dropdown-fill: #1c1c1e;
+  --viewer-backdrop: #000000;
 
   /* Controls: fill and edge of every focusable control, placeholders and
      dividers. */
-  --control-fill: rgba(255, 255, 255, 0.08);
-  --control-border: rgba(255, 255, 255, 0.24);
-  --placeholder-fill: rgba(255, 255, 255, 0.1);
-  --placeholder-tint-start: rgba(66, 81, 176, 0.28);
-  --placeholder-tint-end: rgba(237, 121, 181, 0.18);
-  --chip-face-fill: rgba(255, 255, 255, 0.14);
-  --stepper-fill: rgba(66, 81, 176, 0.18);
-  --key-cap-border: rgba(201, 206, 223, 0.45);
-  --divider: rgba(255, 255, 255, 0.18);
-  --divider-strong: rgba(255, 255, 255, 0.2);
-  --rail-line: rgba(255, 255, 255, 0.14);
-  --primary-action-border: rgba(66, 81, 176, 0.78);
-  --primary-action-fill: var(--immich-primary-soft);
+  --control-fill: rgba(255, 255, 255, 0.06);
+  --control-border: rgba(255, 255, 255, 0.06);
+  --placeholder-fill: rgba(255, 255, 255, 0.06);
+  --placeholder-tint-start: rgba(255, 255, 255, 0.05);
+  --placeholder-tint-end: rgba(255, 255, 255, 0.05);
+  --chip-face-fill: rgba(255, 255, 255, 0.1);
+  --stepper-fill: rgba(172, 203, 250, 0.12);
+  --key-cap-border: rgba(255, 255, 255, 0.3);
+  --divider: rgba(255, 255, 255, 0.08);
+  --divider-strong: rgba(255, 255, 255, 0.1);
+  --rail-line: rgba(255, 255, 255, 0.1);
+  --primary-action-border: rgba(172, 203, 250, 0.16);
+  --primary-action-fill: rgba(172, 203, 250, 0.16);
   /* The edge of a control being edited or an open drop-down list. */
-  --active-border: var(--immich-primary);
+  --active-border: var(--immich-primary-on-dark);
 
   /* Focus: the white fill with its primary-colour ring, the white halo
      around checkboxes and faces, and the date rail's yellow marker. */
-  --focus-fill: #ffffff;
-  --focus-border: #ffffff;
+  --focus-fill: var(--immich-primary-on-dark);
+  --focus-border: var(--immich-primary-on-dark);
   --focus-text: var(--text-on-light);
-  --focus-ring: rgba(66, 81, 176, 0.46);
-  --focus-shadow: 0 0 0 8px var(--focus-ring);
-  --focus-ring-strong: rgba(66, 81, 176, 0.72);
+  --focus-ring: rgba(172, 203, 250, 0.45);
+  --focus-shadow: 0 0 0 4px var(--app-background), 0 0 0 8px var(--focus-halo);
+  --focus-ring-strong: rgba(172, 203, 250, 0.75);
   --focus-halo: #ffffff;
-  --focus-accent: var(--immich-yellow);
-  --focus-accent-glow: rgba(255, 214, 102, 0.9);
+  --focus-accent: var(--immich-primary-on-dark);
+  --focus-accent-glow: rgba(172, 203, 250, 0.6);
   --pressed-focus-inset: var(--immich-primary);
 
   /* Selection: the current destination or section, a chosen picker item,
      and the date rail's current month. */
-  --selected-border: rgba(120, 196, 255, 0.68);
-  --selected-fill: rgba(66, 81, 176, 0.34);
-  --selected-glow: rgba(120, 196, 255, 0.8);
+  --selected-border: rgba(172, 203, 250, 0);
+  --selected-fill: rgba(172, 203, 250, 0.14);
+  --selected-glow: rgba(172, 203, 250, 0.5);
   --tick: rgba(247, 248, 255, 0.34);
   --tick-year: rgba(247, 248, 255, 0.56);
   --tick-selected: #ffffff;
@@ -96,7 +123,7 @@
   /* Progress and loading. */
   --track: rgba(255, 255, 255, 0.22);
   --track-buffered: rgba(255, 255, 255, 0.28);
-  --progress-glow: rgba(66, 165, 245, 0.36);
+  --progress-glow: rgba(172, 203, 250, 0.3);
   --loading-ring: rgba(255, 255, 255, 0.34);
 
   /* Shapes that high contrast adds, which change nothing by default: a
@@ -110,7 +137,7 @@
   --disabled-opacity: 0.55;
   --disabled-border-style: solid;
   --badge-opacity: 0.82;
-  --progress-fill: var(--immich-primary);
+  --progress-fill: var(--immich-primary-on-dark);
 
   /* Backing for text and badges over photos. */
   --overlay-fill: rgba(5, 7, 17, 0.64);
@@ -122,7 +149,7 @@
   --overlay-text-shadow: rgba(0, 0, 0, 0.72);
   --ambient-text-shadow: rgba(0, 0, 0, 0.65);
   color-scheme: dark;
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: "Google Sans", Arial, Helvetica, sans-serif;
   background: var(--surface);
   color: var(--text-primary);
 }
@@ -243,11 +270,9 @@ body.settings-text-entry-active {
   min-height: 1080px;
 }
 
-/* One standard background behind every screen (a library-chosen picture may
-   become a setting later). The picture is bright, so a dark wash keeps white
-   text readable from across the room; the gradient alone remains if the
-   picture cannot load. The splash screen covers the app while it starts, so
-   it carries the same background. */
+/* One plain background behind every screen, Immich's near-black dark theme.
+   The splash screen covers the app while it starts, so it carries the same
+   background. */
 body {
   overflow: hidden;
 }
@@ -255,11 +280,6 @@ body {
 body,
 .splash-screen {
   background-color: var(--app-background);
-  background-image:
-    linear-gradient(135deg, var(--app-wash-start) 0%, var(--app-wash-end) 100%),
-    url("../assets/app-background.jpg");
-  background-position: center;
-  background-size: cover;
 }
 
 button,
@@ -304,7 +324,7 @@ input {
   margin: 0;
   color: var(--text-muted);
   font-size: 30px;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1.3;
 }
 
@@ -378,11 +398,11 @@ input {
   margin-bottom: 22px;
   padding: 0;
   color: var(--text-brand);
-  font-size: 17px;
+  font-size: 24px;
   white-space: nowrap;
-  font-weight: 900;
+  font-weight: 500;
   letter-spacing: 0;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .top-nav-brand-mark {
@@ -468,7 +488,28 @@ button.top-nav-item {
   white-space: nowrap;
 }
 
-button.top-nav-item[aria-current="page"] {
+/* Menu and Settings section buttons are borderless pills, as in Immich's
+   sidebar: quiet grey text at rest, a soft blue pill for the current item,
+   and the standard focus fill and ring when focused. */
+.top-nav button.focusable:not(:focus),
+button.focusable.settings-section-button:not(:focus) {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+button.top-nav-item,
+button.settings-section-button {
+  border-radius: 999px;
+}
+
+/* High contrast keeps a visible edge on every control (ADR 0020). */
+:root[data-contrast="high"] .top-nav button.focusable:not(:focus),
+:root[data-contrast="high"] button.focusable.settings-section-button:not(:focus) {
+  border-color: var(--control-border);
+}
+
+.top-nav button.top-nav-item[aria-current="page"]:not(:focus) {
   border-color: var(--selected-border);
   border-style: var(--selected-border-style);
   background: var(--selected-fill);
@@ -530,12 +571,12 @@ button.top-nav-item[aria-current="page"] {
   flex-shrink: 0;
   margin: 24px 0 0;
   padding: 14px 28px 14px 20px;
-  border-radius: 8px;
+  border-radius: 16px;
   background: var(--focus-fill);
   color: var(--focus-text);
   box-shadow: var(--focus-shadow);
   font-size: 28px;
-  font-weight: 700;
+  font-weight: 500;
 }
 
 /* While a screen loads, its status says so and Back still works; the hint
@@ -606,9 +647,9 @@ button.top-nav-item[aria-current="page"] {
   margin: 0 0 22px;
   color: var(--text-brand);
   font-size: 28px;
-  font-weight: 700;
+  font-weight: 500;
   letter-spacing: 0;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .brand-label {
@@ -621,7 +662,7 @@ h1 {
   margin: 0;
   color: var(--text-brand);
   font-size: 78px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0;
   line-height: 1.04;
 }
@@ -630,7 +671,7 @@ h2 {
   margin: 0;
   color: var(--text-brand);
   font-size: 58px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0;
   line-height: 1.08;
 }
@@ -676,7 +717,7 @@ button.settings-section-button {
 /* Settings looks like the main menu: the open section like the current
    destination, and every control (buttons, text fields and checkboxes)
    takes the standard white focus with its primary-colour ring. */
-button.settings-section-button[aria-selected="true"] {
+button.focusable.settings-section-button[aria-selected="true"]:not(:focus) {
   border-color: var(--selected-border);
   border-style: var(--selected-border-style);
   background: var(--selected-fill);
@@ -689,7 +730,7 @@ button.settings-section-button[data-dirty] .button-row-label::after {
 
 .settings-dirty-marker {
   color: var(--status-warning);
-  font-weight: 900;
+  font-weight: 700;
 }
 
 .settings-section-icon {
@@ -714,7 +755,7 @@ button.settings-section-button[data-dirty] .button-row-label::after {
   max-width: 760px;
   padding: 34px;
   border: 1px solid var(--panel-border);
-  border-radius: 8px;
+  border-radius: 16px;
   background: var(--panel-fill);
 }
 
@@ -722,7 +763,7 @@ button.settings-section-button[data-dirty] .button-row-label::after {
   margin: 0;
   color: var(--text-secondary);
   font-size: 28px;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1.25;
 }
 
@@ -741,9 +782,9 @@ button.settings-section-button[data-dirty] .button-row-label::after {
 .result-label {
   color: var(--text-muted);
   font-size: 24px;
-  font-weight: 700;
+  font-weight: 500;
   letter-spacing: 0;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .field-hint {
@@ -751,7 +792,7 @@ button.settings-section-button[data-dirty] .button-row-label::after {
   margin-top: 6px;
   color: var(--text-hint);
   font-size: 18px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.25;
 }
 
@@ -796,11 +837,11 @@ button.settings-section-button[data-dirty] .button-row-label::after {
 .focusable {
   min-height: 78px;
   border: 4px solid var(--control-border);
-  border-radius: 8px;
+  border-radius: 16px;
   background: var(--control-fill);
   color: var(--text-primary);
   font-size: 28px;
-  font-weight: 700;
+  font-weight: 500;
 }
 
 input.focusable,
@@ -816,6 +857,14 @@ input.focusable::placeholder {
 button.focusable {
   min-width: 250px;
   padding: 0 34px;
+}
+
+/* Text buttons are pills, as in Immich. Tiles, drop-downs and the viewer's
+   controls are buttons too, but keep their own shapes. */
+button.focusable:not(.album-tile):not(.asset-tile):not(.home-tile):not(.person-card):not(
+    .timeline-marker
+  ):not(.dropdown-control):not(.dropdown-option):not(.asset-viewer-control) {
+  border-radius: 999px;
 }
 
 .top-nav button.focusable {
@@ -916,7 +965,7 @@ button.icon-action > svg {
   max-width: 860px;
   padding: 48px 56px;
   border: 1px solid var(--panel-border);
-  border-radius: 8px;
+  border-radius: 16px;
   background: var(--dialog-fill);
 }
 
@@ -924,7 +973,7 @@ button.icon-action > svg {
   margin: 18px 0 34px;
   color: var(--text-secondary);
   font-size: 28px;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1.25;
 }
 
@@ -942,7 +991,7 @@ button.icon-action > svg {
   margin-top: 12px;
   color: var(--text-muted);
   font-size: 32px;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1.3;
 }
 
@@ -967,7 +1016,7 @@ button.icon-action > svg {
   margin: 18px 0 0;
   color: var(--text-muted);
   font-size: 30px;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1.32;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
@@ -1045,10 +1094,10 @@ button.icon-action > svg {
   margin: 0 0 6px;
   color: var(--text-secondary);
   font-size: 18px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0;
   line-height: 1.1;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 /* A collection or top-level screen's own heading, as quiet as a Home rail
@@ -1059,11 +1108,11 @@ h1.screen-heading-subtle {
   margin: 0 0 6px;
   color: var(--text-secondary);
   font-size: 18px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0;
   line-height: 1.1;
   text-overflow: ellipsis;
-  text-transform: uppercase;
+  text-transform: none;
   white-space: nowrap;
 }
 
@@ -1131,7 +1180,7 @@ h1.screen-heading-subtle {
 
 .home-tile .album-name {
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.2;
 }
 
@@ -1225,7 +1274,7 @@ h1.screen-heading-subtle {
   place-items: center;
   color: var(--text-faint);
   font-size: 54px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .album-meta {
@@ -1251,13 +1300,13 @@ h1.screen-heading-subtle {
 
 .album-name {
   font-size: 25px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .album-count {
   color: var(--text-muted);
   font-size: 18px;
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .album-detail-screen {
@@ -1333,7 +1382,7 @@ h1.screen-heading-subtle {
     var(--control-fill);
   color: var(--text-secondary);
   font-size: 32px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .asset-date-section-heading {
@@ -1341,7 +1390,7 @@ h1.screen-heading-subtle {
   margin: 18px 0 2px;
   color: var(--text-emphasis);
   font-size: 30px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0;
   line-height: 1.2;
 }
@@ -1387,7 +1436,7 @@ button.focusable.timeline-marker {
   background: transparent;
   color: var(--text-timeline);
   font-size: 16px;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1;
   box-shadow: none;
 }
@@ -1451,7 +1500,7 @@ button.focusable.timeline-marker:focus .timeline-marker-label {
   transform: translateY(-50%) translateY(-20px);
   color: var(--text-label);
   font-size: 20px;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1;
 }
 
@@ -1468,7 +1517,7 @@ button.focusable.timeline-marker:focus .timeline-marker-label {
   background: var(--badge-fill);
   color: var(--text-badge);
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0;
   line-height: 1;
   opacity: var(--badge-opacity);
@@ -1558,6 +1607,30 @@ button.focusable.timeline-marker:focus .timeline-marker-label {
   background: var(--viewer-backdrop);
 }
 
+/* The viewer's crossfade (viewer-still-fade.ts): the incoming photo starts
+   transparent over the outgoing one; once it has decoded, the outgoing one
+   fades out as the incoming one fades in. Both
+   layers are composited on their own, so the TV's GPU runs the fade instead
+   of repainting a full-screen photo on every frame. */
+.asset-viewer-image {
+  will-change: opacity;
+}
+
+.asset-viewer-image[data-fade="hidden"] {
+  opacity: 0;
+}
+
+.asset-viewer-image[data-fade="in"] {
+  opacity: 1;
+  transition: opacity 900ms ease-in-out;
+}
+
+/* The photo just left fades out a little faster, under the incoming one. */
+.asset-viewer-image[data-fade="out"] {
+  opacity: 0;
+  transition: opacity 600ms ease-in;
+}
+
 .asset-viewer-video {
   object-fit: contain;
   background: var(--viewer-backdrop);
@@ -1571,7 +1644,7 @@ button.focusable.timeline-marker:focus .timeline-marker-label {
   padding: 104px;
   color: var(--text-muted);
   font-size: 34px;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.25;
   text-align: center;
 }
@@ -1625,7 +1698,7 @@ button.focusable.timeline-marker:focus .timeline-marker-label {
   margin: 0;
   overflow: hidden;
   color: var(--text-emphasis);
-  font-weight: 800;
+  font-weight: 700;
   text-shadow: 0 3px 14px var(--overlay-text-shadow);
   transform: translateX(-50%);
   padding: var(--overlay-plate-padding);
@@ -1659,7 +1732,7 @@ button.focusable.timeline-marker:focus .timeline-marker-label {
   margin: 0 0 8px;
   color: var(--text-secondary);
   font-size: 22px;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.2;
   text-shadow: 0 3px 14px var(--overlay-text-shadow);
   padding: var(--overlay-plate-padding);
@@ -1676,7 +1749,7 @@ button.focusable.timeline-marker:focus .timeline-marker-label {
   overflow: hidden;
   color: var(--text-secondary);
   font-size: 22px;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.2;
   text-align: center;
   text-overflow: ellipsis;
@@ -1699,7 +1772,7 @@ button.focusable.timeline-marker:focus .timeline-marker-label {
   gap: 10px;
   padding: 14px 18px 16px;
   border: 1px solid var(--panel-border);
-  border-radius: 8px;
+  border-radius: 16px;
   background: var(--overlay-fill);
   box-shadow: 0 16px 36px rgba(0, 0, 0, 0.34);
   pointer-events: none;
@@ -1713,7 +1786,7 @@ button.focusable.timeline-marker:focus .timeline-marker-label {
   gap: 16px;
   color: var(--text-badge);
   font-size: 20px;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.15;
   text-shadow: 0 3px 14px var(--overlay-text-shadow);
 }
@@ -1863,7 +1936,7 @@ button.asset-viewer-control {
   min-height: 64px;
   overflow: hidden;
   border: 3px solid var(--control-border);
-  border-radius: 8px;
+  border-radius: 16px;
   background: var(--control-fill);
   color: var(--text-brand);
   padding: 0;
@@ -1978,7 +2051,7 @@ button.asset-viewer-faces[aria-pressed="true"]:focus {
 .asset-viewer-face-box {
   position: absolute;
   border: 3px solid #ffffff;
-  border-radius: 8px;
+  border-radius: 16px;
   box-shadow:
     0 0 0 2px rgba(5, 7, 17, 0.7),
     inset 0 0 0 2px rgba(5, 7, 17, 0.7);
@@ -1989,11 +2062,11 @@ button.asset-viewer-faces[aria-pressed="true"]:focus {
   max-width: 420px;
   overflow: hidden;
   padding: 6px 14px;
-  border-radius: 8px;
+  border-radius: 16px;
   background: var(--overlay-label-fill);
   color: var(--text-brand);
   font-size: 24px;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.2;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2038,7 +2111,7 @@ button.asset-viewer-faces[aria-pressed="true"]:focus {
   overflow: hidden;
   color: var(--text-secondary);
   font-size: 18px;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.2;
   text-align: right;
   text-overflow: ellipsis;
@@ -2606,7 +2679,7 @@ button.asset-viewer-faces[aria-pressed="true"]:focus {
   justify-content: center;
   color: var(--text-faint);
   font-size: 64px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 /* The image is rounded itself as well as clipped by .person-face: Chromium 63
@@ -2642,7 +2715,7 @@ button.asset-viewer-faces[aria-pressed="true"]:focus {
   padding: 16px 4px 0;
   color: var(--text-primary);
   font-size: 26px;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1.25;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2791,7 +2864,7 @@ button.asset-viewer-faces[aria-pressed="true"]:focus {
   align-items: center;
   padding: 20px;
   border: 4px solid var(--active-border);
-  border-radius: 12px;
+  border-radius: 16px;
   background: var(--stepper-fill);
 }
 
@@ -2826,7 +2899,7 @@ button.asset-viewer-faces[aria-pressed="true"]:focus {
 .search-confirm {
   margin: 0 0 12px;
   font-size: 22px;
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .search-message {
@@ -2863,7 +2936,7 @@ button.asset-viewer-faces[aria-pressed="true"]:focus {
   margin: 0 0 0 16px;
   color: var(--text-muted);
   font-size: 24px;
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .key-hint + .key-hint {
@@ -2875,10 +2948,10 @@ button.asset-viewer-faces[aria-pressed="true"]:focus {
   margin-right: 6px;
   padding: 3px 12px;
   border: 2px solid var(--key-cap-border);
-  border-radius: 8px;
+  border-radius: 16px;
   color: var(--text-primary);
   font-size: 20px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.04em;
   line-height: 1.3;
 }
@@ -2929,7 +3002,7 @@ button.asset-viewer-faces[aria-pressed="true"]:focus {
   background: var(--chosen);
   color: var(--text-strong);
   font-size: 30px;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 42px;
   text-align: center;
 }
@@ -2971,7 +3044,7 @@ button.asset-viewer-faces[aria-pressed="true"]:focus {
   margin-top: 8px;
   padding: 8px;
   border: 4px solid var(--active-border);
-  border-radius: 12px;
+  border-radius: 16px;
   background: var(--dropdown-fill);
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
 }
@@ -3014,7 +3087,7 @@ button.asset-viewer-faces[aria-pressed="true"]:focus {
 .dropdown-check {
   display: inline-block;
   width: 32px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 /* Place picker: one name per row, only the rows near focus rendered; a
@@ -3036,7 +3109,7 @@ button.asset-viewer-faces[aria-pressed="true"]:focus {
 .search-place-path {
   margin: 0 32px 0 0;
   font-size: 26px;
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .search-place-list {
@@ -3222,7 +3295,7 @@ button.asset-viewer-faces[aria-pressed="true"]:focus {
   overflow: hidden;
   color: var(--text-detail);
   font-size: 24px;
-  font-weight: 600;
+  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -3236,7 +3309,7 @@ button.asset-viewer-faces[aria-pressed="true"]:focus {
   margin: 0;
   color: var(--text-status);
   font-size: 30px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.4;
   text-align: center;
   transform: translate(-50%, -50%);
@@ -3304,7 +3377,7 @@ h2.support-title {
   margin: 0;
   color: var(--text-secondary);
   font-size: 28px;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1.35;
 }
 
@@ -3317,7 +3390,7 @@ h2.support-title {
 .support-tips li {
   color: var(--text-primary);
   font-size: 32px;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.5;
 }
 
@@ -3342,7 +3415,7 @@ h2.support-title {
   display: block;
   width: 360px;
   height: 360px;
-  border-radius: 8px;
+  border-radius: 16px;
   background: #ffffff;
 }
 
@@ -3354,14 +3427,14 @@ h2.support-title {
   margin: 12px 0 0;
   color: var(--text-muted);
   font-size: 24px;
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .support-address {
   margin: 0;
   color: var(--text-primary);
   font-size: 34px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 /* The OLED keep-awake clip (ADR 0023): full screen, behind everything. It

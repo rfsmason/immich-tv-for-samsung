@@ -6,7 +6,10 @@ import { loadTizenEnv, requireTizenEnv } from "./tizen-env.mjs";
 
 const runtimeFiles = [
   "config.xml",
-  "assets/app-background.jpg",
+  "assets/fonts/GoogleSans-400.woff2",
+  "assets/fonts/GoogleSans-500.woff2",
+  "assets/fonts/GoogleSans-700.woff2",
+  "assets/fonts/OFL.txt",
   "assets/immich-tv-logo.png",
   "assets/keep-awake.mp4",
   "index.html",

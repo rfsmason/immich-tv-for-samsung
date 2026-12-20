@@ -84,7 +84,7 @@ Immich facts were checked against `immich-app/immich` `main` at `1cf5bb4`:
 
 ### Standard background
 
-- Every screen sits on one standard background picture (`assets/app-background.jpg`, a runtime file), under a dark wash so white text stays readable. It replaces the random per-screen backdrops (a random album cover on Albums, a random photo on collections): thumbnail-sized library pictures stretched to full screen often looked poor.
+- Every screen sits on one standard background (since [ADR 0024](0024-immich-visual-style.md) a plain near-black colour; originally a picture, `assets/app-background.jpg`, under a dark wash). It replaces the random per-screen backdrops (a random album cover on Albums, a random photo on collections): thumbnail-sized library pictures stretched to full screen often looked poor.
 - The background is plain CSS on `body`, with the previous dark gradient colour as a fallback. It costs one 1920 × 1080 decode for the whole app and no requests to Immich.
 - Letting the household choose their own background from the library may become a setting later.
 

@@ -108,10 +108,13 @@ try {
 // An explicit file allowlist rejects capture output, Playwright, credentials,
 // source files and any future tooling accidentally copied into dist. The
 // desktop preview script is the sole permitted development file; packaging
-// separately stages its nine-file production allowlist.
+// separately stages its twelve-file production allowlist.
 const allowedFiles = new Set([
   ...requiredFiles,
-  "assets/app-background.jpg",
+  "assets/fonts/GoogleSans-400.woff2",
+  "assets/fonts/GoogleSans-500.woff2",
+  "assets/fonts/GoogleSans-700.woff2",
+  "assets/fonts/OFL.txt",
   "assets/immich-tv-logo.png",
   "assets/keep-awake.mp4",
   "scripts/dev-preview.js"

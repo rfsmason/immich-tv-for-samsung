@@ -20,6 +20,10 @@ export function readCollectionElements(documentRef: Document): AlbumDetailElemen
     assetPlaceholderSummary: requireElement(documentRef, "asset-placeholder-summary"),
     assetViewerExif: requireElement(documentRef, "asset-viewer-exif"),
     assetViewerImage: requireElement<HTMLImageElement>(documentRef, "asset-viewer-image"),
+    assetViewerImageOutgoing: requireElement<HTMLImageElement>(
+      documentRef,
+      "asset-viewer-image-outgoing"
+    ),
     assetViewerPlaceholder: requireElement(documentRef, "asset-viewer-placeholder"),
     assetViewerPlaceholderMessage: requireElement(documentRef, "asset-viewer-placeholder-message"),
     assetViewerPlayer: requireElement(documentRef, "asset-viewer-player"),

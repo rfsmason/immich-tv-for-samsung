@@ -11,6 +11,8 @@ export type ViewerElements = {
   assetViewerFaces: HTMLButtonElement;
   assetViewerFacesStatus: HTMLElement;
   assetViewerImage: HTMLImageElement;
+  // The outgoing photo while the next one fades in (viewer-still-fade.ts).
+  assetViewerImageOutgoing: HTMLImageElement;
   assetViewerPlaceholder: HTMLElement;
   assetViewerPlaceholderMessage: HTMLElement;
   assetViewerPlay: HTMLButtonElement;

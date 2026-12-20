@@ -215,10 +215,10 @@ describe("album grid remote navigation", () => {
     expect(f.focused()).toBe("1");
 
     // Up from the first row reaches the header's sort button; Down returns to
-    // the first item.
+    // the first item. Albums open oldest first by default.
     f.press(keys.up);
     expect(f.documentRef.activeElement).toBe(f.byId("collection-sort-order"));
-    expect(f.byId("collection-sort-order").getAttribute("data-sort-order")).toBe("newest-first");
+    expect(f.byId("collection-sort-order").getAttribute("data-sort-order")).toBe("oldest-first");
     f.press(keys.down);
     expect(f.focused()).toBe("0");
     f.press(keys.right);

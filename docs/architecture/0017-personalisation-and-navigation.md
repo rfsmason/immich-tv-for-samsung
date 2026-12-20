@@ -58,7 +58,7 @@ Immich facts were checked against `immich-app/immich` `main` at `1cf5bb4`:
   - OK reverses the order and reloads from the start, keeping focus on the button;
   - Down returns to the first item; Left goes to Retry when shown, otherwise the left rail.
   - The async generation drops pages from the previous order.
-- Photos, Favourites, Videos, People and Search remember their order in `AppSettings.sortOrders`, newest first by default. An album starts in its Immich order; a reversal is kept in memory per album and cleared when Settings saves and returns to Home, which is how a connection change is applied.
+- Photos, Favourites, Videos, People and Search remember their order in `AppSettings.sortOrders`, newest first by default. An album starts in the order chosen under Settings › Display › Album photo order (`AppSettings.albumAssetOrder`): oldest first by default, so an album reads as the story it was made as, or newest first, or the album's own order in Immich. A reversal is kept in memory per album and cleared when Settings saves and returns to Home, which is how a connection change is applied.
 - A Home rail item opens Favourites or Videos newest first for that visit, because its neighbours come from the rail; the saved order is unchanged. See more uses the saved order. When that is oldest first, the view loads from its start rather than from the rail.
 - Photos sends the same order to `/timeline/buckets` and `/timeline/bucket`, so the rail, date headings, year boundaries, bucket offsets and jumps all follow. The viewer and slideshow follow the loaded collection through `ViewerCollection`.
 

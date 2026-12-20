@@ -148,8 +148,25 @@ describe("collection sort order", () => {
     expect(f.focusedAssetId()).toBe("old0");
   });
 
-  it("reverses an album for the session only, starting from Immich's order", async () => {
+  it("opens an album oldest first by default, whatever its order in Immich", async () => {
     const f = (active = fixture());
+    f.controller.show(testAlbum({ assetCount: 8, id: "album", name: "Holiday" }), "albums");
+    await f.settled();
+
+    expect(f.service.loadAlbumAssetsPage).toHaveBeenLastCalledWith("album", "oldest-first", null);
+    expect(f.sortButton().getAttribute("data-sort-order")).toBe("oldest-first");
+  });
+
+  it("opens an album newest first when that is chosen in Settings", async () => {
+    const f = (active = fixture({ albumAssetOrder: "newest-first" }));
+    f.controller.show(testAlbum({ assetCount: 8, id: "album", name: "Holiday" }), "albums");
+    await f.settled();
+
+    expect(f.service.loadAlbumAssetsPage).toHaveBeenLastCalledWith("album", "newest-first", null);
+  });
+
+  it("reverses an album for the session only, starting from Immich's order", async () => {
+    const f = (active = fixture({ albumAssetOrder: "immich" }));
     const album = testAlbum({ assetCount: 8, id: "album", name: "Holiday" });
     f.controller.show(album, "albums");
     await f.settled();

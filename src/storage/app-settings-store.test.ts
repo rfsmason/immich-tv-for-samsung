@@ -33,6 +33,7 @@ describe("app settings store", () => {
     const store = createLocalAppSettingsStore(createMemoryStorage());
 
     expect(store.load()).toEqual({
+      albumAssetOrder: "oldest-first",
       albumSort: "newest",
       ambient: defaultAmbientSettings,
       autoplayVideos: false,
@@ -70,6 +71,7 @@ describe("app settings store", () => {
     const storage = createMemoryStorage();
     const store = createLocalAppSettingsStore(storage);
     const settings = {
+      albumAssetOrder: "immich" as const,
       albumSort: "name" as const,
       ambient: {
         album: { id: "album-1", name: "Summer Example" },
@@ -103,6 +105,23 @@ describe("app settings store", () => {
     );
   });
 
+  it("opens albums oldest first unless another known order was chosen", () => {
+    const load = (albumAssetOrder?: unknown) =>
+      createLocalAppSettingsStore(
+        createMemoryStorage({
+          "immich-tv.app-settings": JSON.stringify({
+            albumAssetOrder,
+            schemaVersion: appSettingsSchemaVersion
+          })
+        })
+      ).load().albumAssetOrder;
+
+    expect(load()).toBe("oldest-first");
+    expect(load("immich")).toBe("immich");
+    expect(load("newest-first")).toBe("newest-first");
+    expect(load("sideways")).toBe("oldest-first");
+  });
+
   it("reads a version 6 file without the album sort as Newest photos", () => {
     const load = (albumSort?: unknown) =>
       createLocalAppSettingsStore(
@@ -127,6 +146,7 @@ describe("app settings store", () => {
     );
 
     expect(store.load()).toEqual({
+      albumAssetOrder: "oldest-first",
       albumSort: "newest",
       ambient: defaultAmbientSettings,
       autoplayVideos: true,

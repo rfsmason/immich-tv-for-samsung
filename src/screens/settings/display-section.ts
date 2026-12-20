@@ -1,4 +1,6 @@
 import {
+  albumAssetOrderOptions,
+  normalizeAlbumAssetOrder,
   normalizePlaybackButtonsHide,
   playbackButtonsHideOptions
 } from "../../domain/app-settings";
@@ -16,9 +18,21 @@ const playbackButtonsHideChoices = playbackButtonsHideOptions.map((option) => ({
   value: String(option)
 }));
 
+const albumAssetOrderLabels = {
+  immich: "As set in Immich",
+  "newest-first": "Newest first",
+  "oldest-first": "Oldest first"
+};
+
+// The order an album's photos open in.
+const albumAssetOrderChoices = albumAssetOrderOptions.map((option) => ({
+  label: albumAssetOrderLabels[option],
+  value: option
+}));
+
 // Settings > Display: high contrast, video autoplay, the OLED keep-awake
-// (ADR 0023), viewer overlays, the slideshow interval and when the playback
-// buttons fade.
+// (ADR 0023), viewer overlays, the slideshow interval, the order albums open
+// in and when the playback buttons fade.
 export function createDisplaySection(
   documentRef: Document,
   options: { onOledKeepAwakeChange?(on: boolean): void } = {}
@@ -43,6 +57,11 @@ export function createDisplaySection(
     name: "Hide playback buttons",
     options: playbackButtonsHideChoices
   });
+  const albumAssetOrder = mountSettingsDropdown({
+    control: requireElement<HTMLButtonElement>(documentRef, "album-asset-order"),
+    name: "Album photo order",
+    options: albumAssetOrderChoices
+  });
   const readPlaybackButtonsHide = () => {
     const value = playbackButtonsHide.value();
 
@@ -51,12 +70,13 @@ export function createDisplaySection(
 
   return {
     button: requireElement<HTMLButtonElement>(documentRef, "settings-section-display"),
-    dropdowns: [slideshowInterval, playbackButtonsHide],
+    dropdowns: [slideshowInterval, playbackButtonsHide, albumAssetOrder],
     id: "display",
     panel: requireElement(documentRef, "settings-panel-display"),
     firstControl: () => highContrastInput,
     readAppSettings() {
       return {
+        albumAssetOrder: normalizeAlbumAssetOrder(albumAssetOrder.value()),
         autoplayVideos: autoplayVideosInput.checked,
         highContrast: highContrastInput.checked,
         oledKeepAwake: oledKeepAwakeInput.checked,
@@ -76,9 +96,11 @@ export function createDisplaySection(
       showViewerTimeInput.checked = settings.showViewerTime;
       slideshowInterval.setValue(String(settings.slideshowIntervalSeconds));
       playbackButtonsHide.setValue(String(settings.playbackButtonsHide));
+      albumAssetOrder.setValue(settings.albumAssetOrder);
     },
     snapshot() {
       return {
+        albumAssetOrder: albumAssetOrder.value(),
         autoplayVideos: autoplayVideosInput.checked,
         highContrast: highContrastInput.checked,
         oledKeepAwake: oledKeepAwakeInput.checked,

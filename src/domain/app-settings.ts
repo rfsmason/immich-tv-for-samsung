@@ -17,6 +17,27 @@ const savedSortOrderKinds: SavedSortOrderKind[] = [
   "videos"
 ];
 
+// The order an album's photos open in: oldest or newest first, or the order
+// set on the album in Immich. Only albums use it; the header's sort button
+// still reverses an album for the session.
+export type AlbumAssetOrder = SortOrder | "immich";
+
+export const albumAssetOrderOptions: AlbumAssetOrder[] = ["oldest-first", "newest-first", "immich"];
+
+export const defaultAlbumAssetOrder: AlbumAssetOrder = "oldest-first";
+
+export function normalizeAlbumAssetOrder(value: unknown): AlbumAssetOrder {
+  return albumAssetOrderOptions.find((option) => option === value) ?? defaultAlbumAssetOrder;
+}
+
+// The order an album opens in, given the album's own order in Immich.
+export function resolveAlbumAssetOrder(
+  setting: AlbumAssetOrder,
+  immichOrder: SortOrder
+): SortOrder {
+  return setting === "immich" ? immichOrder : setting;
+}
+
 // How long the viewer's buttons stay during a slideshow or video before they
 // fade, in seconds, or never (ADR 0006, ADR 0020).
 export type PlaybackButtonsHide = 3 | 5 | 10 | 15 | "never";
@@ -26,6 +47,8 @@ export const playbackButtonsHideOptions: PlaybackButtonsHide[] = [3, 5, 10, 15, 
 export const defaultPlaybackButtonsHide: PlaybackButtonsHide = 5;
 
 export type AppSettings = {
+  // The order an album's photos open in.
+  albumAssetOrder: AlbumAssetOrder;
   // How the Albums screen orders albums.
   albumSort: AlbumSortOrder;
   ambient: AmbientSettings;
@@ -53,6 +76,7 @@ export type AppSettings = {
 export const defaultSlideshowIntervalSeconds = 8;
 
 export const defaultAppSettings: AppSettings = {
+  albumAssetOrder: defaultAlbumAssetOrder,
   albumSort: defaultAlbumSortOrder,
   ambient: defaultAmbientSettings,
   autoplayVideos: false,
@@ -71,6 +95,7 @@ export const defaultAppSettings: AppSettings = {
 
 export function normalizeAppSettings(settings: Partial<AppSettings> | null): AppSettings {
   return {
+    albumAssetOrder: normalizeAlbumAssetOrder(settings?.albumAssetOrder),
     albumSort: normalizeAlbumSortOrder(settings?.albumSort),
     ambient: normalizeAmbientSettings(settings?.ambient),
     autoplayVideos: settings?.autoplayVideos === true,

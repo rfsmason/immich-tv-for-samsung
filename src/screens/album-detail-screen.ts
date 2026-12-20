@@ -6,6 +6,7 @@ import type {
   AlbumAssetPageToken,
   SortOrder
 } from "../domain/album";
+import { resolveAlbumAssetOrder } from "../domain/app-settings";
 import type { Memory, Person } from "../domain/home";
 import type { SearchCriteria } from "../domain/search";
 import type { ViewingSource } from "../domain/viewing-history";
@@ -383,7 +384,9 @@ export function mountAlbumDetailScreen(
       model.source = {
         id: detail.id,
         kind: "album",
-        order: sessionAlbumOrders[detail.id] || detail.order,
+        order:
+          sessionAlbumOrders[detail.id] ||
+          resolveAlbumAssetOrder(options.settingsStore.load().albumAssetOrder, detail.order),
         parent,
         title: formatAlbumName(detail)
       };

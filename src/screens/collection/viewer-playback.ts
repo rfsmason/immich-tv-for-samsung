@@ -2,6 +2,7 @@ import type { AlbumService } from "../../app/album-service";
 import type { AlbumAsset } from "../../domain/album";
 import { clearStill, releaseVideo } from "../media-elements";
 import { isLivePhotoAsset, isViewerPlayableAsset } from "./asset-presentation";
+import { waitForVideoHeadStart } from "./viewer-video-head-start";
 import type { ViewerCollection, ViewerElements, ViewerState } from "./viewer-types";
 
 // Video and Live Photo playback for the shared viewer: the single <video>
@@ -28,19 +29,128 @@ export function createAssetViewerPlaybackState(): ViewerState["viewerPlayback"] 
     livePhotoRestarting: false,
     mediaKind: null,
     requestId: 0,
+    source: null,
+    stallTimerId: null,
     url: null
   };
 }
 
+// How long an original may stall before the video moves to Immich's stream.
+// The TV's player stalls in short bursts (it plays each bit that arrives), so
+// a longer wait would never fire: the first real stall moves the video.
+export const originalStallFallbackMs = 250;
+
 export function resetViewerPlayback(elements: ViewerElements, state: ViewerState): void {
   state.viewerPlayback.requestId += 1;
   state.viewerPlayback.livePhotoRestarting = false;
+  stopOriginalStallWatch(state);
   releaseVideo(elements.assetViewerVideo);
   hideViewerPlayer(elements);
 
   state.viewerPlayback.assetId = null;
   state.viewerPlayback.mediaKind = null;
+  state.viewerPlayback.source = null;
   state.viewerPlayback.url = null;
+}
+
+function stopOriginalStallWatch(state: ViewerState): void {
+  if (state.viewerPlayback.stallTimerId !== null) {
+    clearTimeout(state.viewerPlayback.stallTimerId);
+    state.viewerPlayback.stallTimerId = null;
+  }
+}
+
+// The video ran out of buffer. An original that stays stalled for
+// originalStallFallbackMs moves to Immich's stream (ADR 0005 update): the
+// browser's player downloads originals more slowly than they play on the TV.
+// Waiting while the user skips is expected and does not count.
+export function handleViewerVideoWaiting(context: ViewerMediaContext): void {
+  const { elements, state } = context;
+
+  if (
+    state.viewerPlayback.source !== "original" ||
+    elements.assetViewerVideo.seeking ||
+    state.viewerPlayback.stallTimerId !== null ||
+    elements.assetViewerPlay.getAttribute("data-play-state") !== "playing"
+  ) {
+    return;
+  }
+
+  state.viewerPlayback.stallTimerId = setTimeout(() => {
+    state.viewerPlayback.stallTimerId = null;
+    void switchViewerVideoToStream(context);
+  }, originalStallFallbackMs) as unknown as number;
+}
+
+// Playback resumed or was paused: an original that recovers keeps playing.
+export function handleViewerVideoResumedOrPaused(state: ViewerState): void {
+  stopOriginalStallWatch(state);
+}
+
+// Continues the selected video from the same moment in Immich's stream.
+async function switchViewerVideoToStream(context: ViewerMediaContext): Promise<void> {
+  const { elements, state } = context;
+  const asset = state.selectedAsset?.asset;
+  const video = elements.assetViewerVideo;
+
+  if (
+    !asset ||
+    !context.isOpen() ||
+    state.viewerPlayback.assetId !== asset.id ||
+    state.viewerPlayback.source !== "original"
+  ) {
+    return;
+  }
+
+  const url = context.service.loadAssetPlaybackUrl(asset, "stream");
+
+  if (!url) {
+    return;
+  }
+
+  const position = video.currentTime;
+  const requestId = state.viewerPlayback.requestId;
+
+  state.viewerPlayback.source = "stream";
+  state.viewerPlayback.url = url;
+  video.src = url;
+  await waitForVideoMetadata(video);
+
+  if (state.viewerPlayback.requestId !== requestId || state.selectedAsset?.asset.id !== asset.id) {
+    return;
+  }
+
+  video.currentTime = position;
+
+  try {
+    await playViewerVideoElement(context, asset, url);
+  } catch {
+    if (state.viewerPlayback.requestId === requestId) {
+      resetViewerPlayback(elements, state);
+      showViewerMessage(elements, "Could not play this video.");
+    }
+  }
+}
+
+// Resolves once the new source's duration is known, so the position can be
+// set, or after a few seconds if it never is.
+function waitForVideoMetadata(video: HTMLVideoElement): Promise<void> {
+  if (video.readyState >= 1) {
+    return Promise.resolve();
+  }
+
+  return new Promise((resolve) => {
+    const finish = () => {
+      clearTimeout(timeoutId);
+      video.removeEventListener("loadedmetadata", finish);
+      video.removeEventListener("error", finish);
+      resolve();
+    };
+    const timeoutId = setTimeout(finish, 5000);
+
+    video.addEventListener("loadedmetadata", finish);
+    video.addEventListener("error", finish);
+  });
 }
 
 export function renderViewerPlayControl(
@@ -248,10 +358,13 @@ export function showViewerMessage(elements: ViewerElements, message: string): vo
   elements.assetViewerPlaceholderMessage.textContent = message;
 }
 
+// With `headStart`, a video first buffers a few seconds before it plays
+// (viewer-video-head-start.ts); originals use it, Immich's stream does not.
 export async function playViewerVideoElement(
   context: PlaybackContext,
   asset: AlbumAsset,
-  url: string
+  url: string,
+  options: { headStart?: boolean } = {}
 ): Promise<void> {
   const { elements, state } = context;
   const video = elements.assetViewerVideo;
@@ -262,6 +375,9 @@ export async function playViewerVideoElement(
   }
 
   video.loop = false;
+  const headStart = options.headStart === true && asset.type === "video";
+  // Without "auto" the browser fetches only the metadata until play starts.
+  video.preload = headStart ? "auto" : "metadata";
 
   if (isLivePhoto) {
     video.pause();
@@ -281,6 +397,21 @@ export async function playViewerVideoElement(
     clearStill(elements.assetViewerImage);
   } else {
     hideViewerPlayer(elements);
+  }
+
+  if (headStart) {
+    setViewerPlayerStatus(elements, "Buffering");
+    await waitForVideoHeadStart(
+      video,
+      () =>
+        context.isOpen() &&
+        state.selectedAsset?.asset.id === asset.id &&
+        state.viewerPlayback.assetId === asset.id
+    );
+
+    if (!context.isOpen() || state.viewerPlayback.assetId !== asset.id) {
+      return;
+    }
   }
 
   await video.play();
@@ -457,12 +588,20 @@ export async function toggleViewerPlayback(context: ViewerMediaContext): Promise
     return;
   }
 
-  await startViewerMedia(context);
+  // Started by the user: a video plays its original file.
+  await startViewerMedia(context, { original: true });
 }
 
 // Plays the selected video or Live Photo, continuing where it was paused,
 // without touching the slideshow; the slideshow uses it for its videos.
-export async function startViewerMedia(context: ViewerMediaContext): Promise<void> {
+// With `original`, a video asks Immich for its original file and, if that
+// cannot be loaded or played (no asset.download permission, or a format the
+// TV cannot play), falls back to Immich's playback stream. The slideshow and
+// Live Photos always use the stream.
+export async function startViewerMedia(
+  context: ViewerMediaContext,
+  options: { original?: boolean } = {}
+): Promise<void> {
   const { collection, elements, state } = context;
   const asset = state.selectedAsset?.asset;
 
@@ -471,7 +610,9 @@ export async function startViewerMedia(context: ViewerMediaContext): Promise<voi
   }
 
   if (state.viewerPlayback.assetId === asset.id && state.viewerPlayback.url) {
-    await playViewerVideoElement(context, asset, state.viewerPlayback.url);
+    await playViewerVideoElement(context, asset, state.viewerPlayback.url, {
+      headStart: state.viewerPlayback.source === "original"
+    });
     return;
   }
 
@@ -490,8 +631,10 @@ export async function startViewerMedia(context: ViewerMediaContext): Promise<voi
     showViewerLoading(elements);
   }
 
+  const playsOriginal = options.original === true && asset.type === "video";
+
   try {
-    const url = context.service.loadAssetPlaybackUrl(asset);
+    const url = context.service.loadAssetPlaybackUrl(asset, playsOriginal ? "original" : "stream");
 
     if (!url) {
       setViewerPlayControlState(elements, asset, "idle");
@@ -507,8 +650,9 @@ export async function startViewerMedia(context: ViewerMediaContext): Promise<voi
       return;
     }
 
+    state.viewerPlayback.source = playsOriginal ? "original" : "stream";
     state.viewerPlayback.url = url;
-    await playViewerVideoElement(context, asset, url);
+    await playViewerVideoElement(context, asset, url, { headStart: playsOriginal });
   } catch {
     if (
       state.viewerPlayback.requestId !== requestId ||
@@ -518,6 +662,12 @@ export async function startViewerMedia(context: ViewerMediaContext): Promise<voi
     }
 
     resetViewerPlayback(elements, state);
+
+    if (playsOriginal && collection.isOpen() && !collection.isHidden()) {
+      await startViewerMedia(context);
+      return;
+    }
+
     renderViewerPlayControl(
       elements,
       asset,

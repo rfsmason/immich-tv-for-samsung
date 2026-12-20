@@ -26,6 +26,9 @@ type AlbumServiceOptions = {
   urlFactory?: Pick<typeof URL, "createObjectURL" | "revokeObjectURL">;
 };
 
+// Where a video plays from: Immich's playback stream or the original file.
+export type VideoPlaybackSource = "original" | "stream";
+
 export type AlbumService = {
   loadAlbumAssetsPage(
     albumId: string,
@@ -68,7 +71,9 @@ export type AlbumService = {
   loadRecentlyAddedAssetsPage(page: AlbumAssetPageToken | null): Promise<AlbumAssetPage>;
   loadAlbumDetail(albumId: string): Promise<AlbumDetail>;
   loadAlbums(): Promise<Album[]>;
-  loadAssetPlaybackUrl(asset: AlbumAsset): string | null;
+  // The video to play: Immich's playback stream, which it may have converted,
+  // or for a video (not a Live Photo) the original file.
+  loadAssetPlaybackUrl(asset: AlbumAsset, source?: VideoPlaybackSource): string | null;
   loadAssetPreviewUrl(asset: AlbumAsset): Promise<string | null>;
   loadAssetThumbnailUrl(asset: AlbumAsset): Promise<string | null>;
   loadAssetViewerStillUrl(asset: AlbumAsset): Promise<string | null>;
@@ -239,7 +244,7 @@ export function createAlbumService(options: AlbumServiceOptions): AlbumService {
 
       return client.getAlbums();
     },
-    loadAssetPlaybackUrl(asset) {
+    loadAssetPlaybackUrl(asset, source = "stream") {
       const videoAssetId = readPlaybackVideoAssetId(asset);
 
       if (!videoAssetId) {
@@ -254,7 +259,9 @@ export function createAlbumService(options: AlbumServiceOptions): AlbumService {
         settings
       });
 
-      return client.getAssetVideoPlaybackUrl(videoAssetId);
+      return source === "original" && asset.type === "video"
+        ? client.getAssetOriginalUrl(videoAssetId)
+        : client.getAssetVideoPlaybackUrl(videoAssetId);
     },
     async loadAssetPreviewUrl(asset) {
       if (asset.type !== "image") {

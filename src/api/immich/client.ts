@@ -128,6 +128,9 @@ export type ImmichClient = {
   getAlbumDetail(albumId: string): Promise<AlbumDetail>;
   getAlbums(): Promise<Album[]>;
   getAssetThumbnail(assetId: string, size?: AssetThumbnailSize): Promise<Blob>;
+  // The asset's original file (GET /assets/{id}/original), which needs the
+  // asset.download permission.
+  getAssetOriginalUrl(assetId: string): string;
   getAssetVideoPlaybackUrl(assetId: string): string;
   getCurrentUser(): Promise<CurrentUser>;
   getServerVersion(): Promise<ServerVersion>;
@@ -445,6 +448,12 @@ export function createImmichClient(options: CreateImmichClientOptions): ImmichCl
         feature: "photos and videos",
         path: `/assets/${encodeURIComponent(assetId)}/thumbnail?size=${encodeURIComponent(size)}`
       });
+    },
+    getAssetOriginalUrl(assetId) {
+      return buildImmichApiUrl(
+        options.settings.serverUrl,
+        `/assets/${encodeURIComponent(assetId)}/original?apiKey=${encodeURIComponent(options.settings.apiKey)}`
+      );
     },
     getAssetVideoPlaybackUrl(assetId) {
       return buildImmichApiUrl(

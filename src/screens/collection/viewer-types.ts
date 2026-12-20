@@ -1,3 +1,4 @@
+import type { VideoPlaybackSource } from "../../app/album-service";
 import type { AlbumAsset } from "../../domain/album";
 import type { ViewingSource } from "../../domain/viewing-history";
 import type { AssetViewerImageState } from "../asset-viewer-window";
@@ -44,6 +45,11 @@ export type ViewerState = {
     livePhotoRestarting: boolean;
     mediaKind: "live-photo" | "video" | null;
     requestId: number;
+    // Whether the video plays its original file or Immich's stream.
+    source: VideoPlaybackSource | null;
+    // Running while an original has stalled; when it fires, the video moves
+    // to Immich's stream (viewer-playback.ts).
+    stallTimerId: number | null;
     url: string | null;
   };
   viewerSlideshow: {

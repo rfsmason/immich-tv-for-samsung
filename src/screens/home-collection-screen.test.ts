@@ -1,6 +1,6 @@
 import { defaultAppSettings } from "../domain/app-settings";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { AlbumService } from "../app/album-service";
+import type { AlbumService, VideoPlaybackSource } from "../app/album-service";
 import type { Memory } from "../domain/home";
 import type { AlbumAsset, AlbumAssetPageToken } from "../domain/album";
 import type { CollectionFeed } from "./collection/collection-model";
@@ -17,7 +17,9 @@ function fixture() {
   const loadPersonAssets = vi.fn();
   const loadMemory = vi.fn();
   const loadAssetViewerStillUrl = vi.fn().mockResolvedValue(null);
-  const loadAssetPlaybackUrl = vi.fn(() => "https://immich.example/playback");
+  const loadAssetPlaybackUrl = vi.fn<(asset: AlbumAsset, source?: VideoPlaybackSource) => string>(
+    () => "https://immich.example/playback"
+  );
   const controller = mountAlbumDetailScreen({
     documentRef: documentRef as unknown as Document,
     loadFeedPage: vi.fn((feed: CollectionFeed, page: AlbumAssetPageToken) =>
@@ -514,7 +516,7 @@ describe("Memory shared collection", () => {
         readyState: 2,
         currentTime: 0,
         duration: 2,
-        buffered: { length: 0 }
+        buffered: { end: () => 2, length: 1, start: () => 0 }
       });
       f.controller.showMemory(memory, "home");
       await vi.waitFor(() =>
@@ -526,7 +528,12 @@ describe("Memory shared collection", () => {
       expect(control.hidden).toBe(false);
       control.focus();
       f.press(13);
-      await vi.waitFor(() => expect(f.loadAssetPlaybackUrl).toHaveBeenCalledWith(playable));
+      await vi.waitFor(() =>
+        expect(f.loadAssetPlaybackUrl).toHaveBeenCalledWith(
+          playable,
+          playable.type === "video" ? "original" : "stream"
+        )
+      );
       expect(play).toHaveBeenCalledTimes(1);
       f.controller.destroy();
     }
@@ -675,7 +682,7 @@ describe("Viewer suspension when the app is hidden", () => {
       readyState: 2,
       currentTime: 0,
       duration: 2,
-      buffered: { length: 0 },
+      buffered: { end: () => 2, length: 1, start: () => 0 },
       paused: false,
       ended: false
     });

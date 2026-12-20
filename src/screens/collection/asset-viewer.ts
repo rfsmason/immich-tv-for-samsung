@@ -33,6 +33,8 @@ import {
   showIdleVideoPlayer,
   showViewerLoading,
   showViewerMessage,
+  handleViewerVideoResumedOrPaused,
+  handleViewerVideoWaiting,
   startViewerMedia,
   suspendViewerPlayback,
   toggleViewerPlayback,
@@ -277,6 +279,7 @@ export function createAssetViewer(options: AssetViewerOptions): AssetViewerContr
     handleSlideshowVideoError(context);
   };
   const handleViewerPlaybackStateChange = () => {
+    handleViewerVideoResumedOrPaused(state);
     handleLivePhotoPlaybackBoundary(context);
 
     if (!elements.assetViewerPlayer.hidden) {
@@ -291,6 +294,7 @@ export function createAssetViewer(options: AssetViewerOptions): AssetViewerContr
     context.syncPassiveViewing();
   };
   const handleViewerPlaybackWaiting = () => {
+    handleViewerVideoWaiting(context);
     setViewerPlayerStatus(elements, "Buffering");
     updateViewerPlayerProgress(elements);
   };

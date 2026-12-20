@@ -245,6 +245,20 @@ describe("album service", () => {
         type: "video"
       })
     ).toBe("http://immich.local:2283/api/assets/video-id/video/playback?apiKey=secret-key");
+    expect(
+      service.loadAssetPlaybackUrl(
+        {
+          capturedAt: null,
+          durationMs: 10000,
+          id: "video-id",
+          livePhotoVideoId: null,
+          location: null,
+          name: "clip.mp4",
+          type: "video"
+        },
+        "original"
+      )
+    ).toBe("http://immich.local:2283/api/assets/video-id/original?apiKey=secret-key");
 
     expect(fetchImpl).not.toHaveBeenCalled();
     expect(createObjectURL).not.toHaveBeenCalled();
@@ -280,6 +294,21 @@ describe("album service", () => {
         name: "image.jpg",
         type: "image"
       })
+    ).toBe("http://immich.local:2283/api/assets/live-video-id/video/playback?apiKey=secret-key");
+    // A Live Photo's motion always uses the stream, even when the original is asked for.
+    expect(
+      service.loadAssetPlaybackUrl(
+        {
+          capturedAt: null,
+          durationMs: null,
+          id: "image-id",
+          livePhotoVideoId: "live-video-id",
+          location: null,
+          name: "image.jpg",
+          type: "image"
+        },
+        "original"
+      )
     ).toBe("http://immich.local:2283/api/assets/live-video-id/video/playback?apiKey=secret-key");
 
     expect(fetchImpl).not.toHaveBeenCalled();

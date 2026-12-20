@@ -157,8 +157,9 @@ The app only reads from Immich. An API key needs these permissions, taken from t
 | `memory.statistics` | The Memories rail's View all | `GET /memories/statistics` |
 | `face.read` | The viewer's Faces button (optional) | `GET /faces?id={assetId}` |
 | `user.read` | `Test connection` | `GET /users/me` |
+| `asset.download` | Original videos when you start one yourself (optional) | `GET /assets/{id}/original` |
 
-`GET /server/version` needs no permission. A key without one of these permissions still works: the screen that needs it explains which feature the key cannot show, and without `face.read` the viewer turns Faces off for the session.
+`GET /server/version` needs no permission. A key without one of these permissions still works: the screen that needs it explains which feature the key cannot show, and without `face.read` the viewer turns Faces off for the session. Without `asset.download`, videos play Immich's playback stream instead of the original.
 
 ## Contributing, Security and Licence
 

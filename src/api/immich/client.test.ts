@@ -1720,6 +1720,16 @@ describe("Immich client", () => {
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
+  it("builds original file URLs with query auth for playing originals", () => {
+    const fetchImpl = vi.fn();
+    const client = createImmichClient({ fetchImpl, settings });
+
+    expect(client.getAssetOriginalUrl("video-id")).toBe(
+      "http://immich.local:2283/api/assets/video-id/original?apiKey=secret-key"
+    );
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it("rejects non-image thumbnail responses", async () => {
     const fetchImpl = vi.fn().mockResolvedValue(
       new Response(JSON.stringify({ message: "not an image" }), {

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { VideoPlaybackSource } from "../../app/album-service";
 import type { AlbumAsset } from "../../domain/album";
 import type { AssetFace } from "../../domain/face";
 import { AppError } from "../../errors/app-error";
@@ -69,8 +70,10 @@ function fixture(
   const play = vi.fn().mockResolvedValue(undefined);
   const pause = vi.fn();
 
+  // A short video already buffered to its end, so an original's head start
+  // (viewer-video-head-start.ts) is met at once unless a test empties it.
   Object.assign(elements.assetViewerVideo, {
-    buffered: { length: 0 },
+    buffered: { end: () => 3, length: 1, start: () => 0 },
     currentTime: 0,
     duration: 3,
     ended: false,
@@ -104,7 +107,9 @@ function fixture(
   } satisfies ViewerCollection;
   const service = {
     loadAssetFaces: vi.fn(loadAssetFaces),
-    loadAssetPlaybackUrl: vi.fn(() => "https://immich.example/playback"),
+    loadAssetPlaybackUrl: vi.fn<(asset: AlbumAsset, source?: VideoPlaybackSource) => string>(
+      () => "https://immich.example/playback"
+    ),
     loadAssetViewerStillUrl: vi.fn(async (item: AlbumAsset) => `blob:${item.id}`),
     revokeImageUrl: vi.fn()
   };
@@ -329,7 +334,7 @@ describe("asset viewer over any ordered collection", () => {
     expect(f.documentRef.activeElement).toBe(play);
 
     f.press(remoteKeys.enter);
-    expect(f.service.loadAssetPlaybackUrl).toHaveBeenCalledWith(video);
+    expect(f.service.loadAssetPlaybackUrl).toHaveBeenCalledWith(video, "original");
     await vi.waitFor(() => expect(play.getAttribute("data-play-state")).toBe("playing"));
     expect(f.elements.assetViewerPlayer.hidden).toBe(false);
 
@@ -552,6 +557,80 @@ describe("slideshow videos in full", () => {
     expect(f.collection.select).toHaveBeenLastCalledWith(0);
   });
 
+  it("plays an original video only once its head start is buffered", async () => {
+    vi.useFakeTimers();
+    const video = asset("v", { durationMs: 3000, type: "video" });
+    const f = fixture([video, asset("b")]);
+    const media = f.elements.assetViewerVideo as unknown as { buffered: unknown; preload: string };
+
+    media.buffered = { length: 0 };
+    viewer!.open(0);
+    f.press(remoteKeys.enter);
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(media.preload).toBe("auto");
+    expect(f.play).not.toHaveBeenCalled();
+    expect(f.elements.assetViewerPlayerStatusText.textContent).toBe("Buffering");
+
+    media.buffered = { end: () => 3, length: 1, start: () => 0 };
+    await vi.advanceTimersByTimeAsync(250);
+    expect(f.play).toHaveBeenCalledTimes(1);
+  });
+
+  it("moves a stalled original to Immich's stream at the same moment", async () => {
+    vi.useFakeTimers();
+    const video = asset("v", { durationMs: 3000, type: "video" });
+    const f = fixture([video, asset("b")]);
+    const media = f.elements.assetViewerVideo as unknown as HTMLVideoElement;
+    f.service.loadAssetPlaybackUrl.mockImplementation((_asset, source) =>
+      source === "original" ? "https://immich.example/original" : "https://immich.example/stream"
+    );
+
+    viewer!.open(0);
+    f.press(remoteKeys.enter);
+    await vi.waitFor(() =>
+      expect(f.elements.assetViewerPlay.getAttribute("data-play-state")).toBe("playing")
+    );
+    expect(media.src).toBe("https://immich.example/original");
+
+    // A stall that recovers at once, or one from skipping, keeps the original.
+    media.currentTime = 1.5;
+    media.dispatchEvent(new Event("waiting"));
+    await vi.advanceTimersByTimeAsync(100);
+    media.dispatchEvent(new Event("playing"));
+    await vi.advanceTimersByTimeAsync(1000);
+    Object.assign(media, { seeking: true });
+    media.dispatchEvent(new Event("waiting"));
+    await vi.advanceTimersByTimeAsync(1000);
+    Object.assign(media, { seeking: false });
+    expect(media.src).toBe("https://immich.example/original");
+
+    // One that lasts moves to the stream and continues from the same moment.
+    media.currentTime = 2;
+    media.dispatchEvent(new Event("waiting"));
+    await vi.advanceTimersByTimeAsync(250);
+    expect(media.src).toBe("https://immich.example/stream");
+    expect(media.currentTime).toBe(2);
+    expect(f.play).toHaveBeenCalledTimes(2);
+  });
+
+  it("falls back to Immich's stream when the original video won't play", async () => {
+    const video = asset("v", { durationMs: 3000, type: "video" });
+    const f = fixture([video, asset("b")]);
+    const play = f.elements.assetViewerPlay;
+
+    f.play.mockRejectedValueOnce(new Error("not allowed"));
+    viewer!.open(0);
+    f.press(remoteKeys.enter);
+
+    await vi.waitFor(() => expect(play.getAttribute("data-play-state")).toBe("playing"));
+    expect(f.service.loadAssetPlaybackUrl.mock.calls.map((call) => call[1])).toEqual([
+      "original",
+      "stream"
+    ]);
+    expect(f.play).toHaveBeenCalledTimes(2);
+  });
+
   it("skips a video that doesn't start after the interval, logging once", async () => {
     const { f, logger } = await slideshow([asset("a"), video("v"), asset("b")]);
 
@@ -664,7 +743,10 @@ describe("skipping through a video", () => {
     const sets: number[] = [];
     let time = 100;
 
-    Object.assign(element, { duration: 600 });
+    Object.assign(element, {
+      buffered: { end: () => 600, length: 1, start: () => 0 },
+      duration: 600
+    });
     Object.defineProperty(element, "currentTime", {
       configurable: true,
       get: () => time,

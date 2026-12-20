@@ -51,3 +51,17 @@ The viewer's bottom-right controls gain **Faces** (between Slideshow and Back) f
 - **The progress bar is a slider while a video shows** (not a Live Photo): Up from Play, the top button, reaches it, and Up or Down returns to Play. Left/Right on it skip 10 s, growing to 30 s and 60 s steps when held; OK plays or pauses; Back keeps its meaning. Left/Right on the picture or the buttons still move between items. See `src/screens/collection/viewer-seek.ts` and [ADR 0020](0020-viewing-and-accessibility.md).
 - **The target shows at once and the seek is committed once per burst** (on release, or after 300 ms without a key). The bounded previous/current/next window is unchanged.
 - **The Play toggle and suspension moved** from `asset-viewer.ts` into `viewer-playback.ts` (a pure move), so the viewer stays at 886 lines with seeking and slideshow videos added.
+
+## Update: original videos on request
+
+**Context.** `/video/playback` returns Immich's converted copy when there is one (720p H.264 by default), so a video started on the TV often played below its own quality.
+
+**Decision.** A video the user starts (the Play button, or autoplay while browsing) plays its original file from `GET /assets/{id}/original` (permission `asset.download`, Immich OpenAPI spec 4.0). If that cannot be loaded or played, the viewer plays `/video/playback` instead. Slideshows, ambient mode and Live Photos keep using `/video/playback`.
+
+**Consequences.**
+
+- A key without `asset.download`, or a format the TV cannot play, costs one failed attempt before the stream plays.
+- The spec documents byte-range requests only for `/video/playback`, so seeking in an original depends on the server and was checked on the TV.
+- Authentication uses the same `apiKey` query parameter as `/video/playback`, because a `<video>` element cannot send the `x-api-key` header.
+- Originals are heavy (4K phone video runs at 40–60 Mbit/s), and a web page cannot set the size of the browser's media buffer. So before an original plays, the viewer sets `preload="auto"` and waits until 8 seconds are buffered past the play position (`viewer-video-head-start.ts`). It stops waiting sooner when the video is shorter, when the buffer stops growing with at least 2 seconds ahead, when the video fails, or after 12 seconds. This absorbs short network dips; it cannot help when an original's bitrate is higher than the connection sustains.
+- Measured on a Q95T (Tizen 5.5): with a 4K original, the TV fetched the file directly at 77 Mbit/s, but the browser's video player downloaded it at only 0.3 times its playing speed, so its buffer ran out. So the first time an original runs out of buffer (stalled for 250 ms, not while the user skips), it moves to `/video/playback` and continues from the same moment. A longer wait never fired on the TV: its player stalls in short bursts, playing each bit as it arrives. Samsung's AVPlay player, which downloads outside the browser, is the candidate for playing originals smoothly and would need its own ADR.
